@@ -1,0 +1,10 @@
+data/
+logs/
+.venv/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+docs/
+*.md

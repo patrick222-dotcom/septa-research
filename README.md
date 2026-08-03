@@ -210,6 +210,32 @@ See `SOURCES.md` for the data inventory.
 
 ## Running the archiver on a laptop tonight
 
+**Docker (recommended — a spare machine, and you stop thinking about it):**
+
+```bash
+git clone https://github.com/patrick222-dotcom/septa-research.git
+cd septa-research
+
+docker compose run --rm verify     # DO THIS FIRST — fails if the feed writes nothing
+docker compose up -d               # start
+docker compose logs -f archiver    # watch
+```
+
+Best option if you have hardware to spare. `restart: unless-stopped` survives
+crashes *and* host reboots, which no shell loop does. Sleep, lid-close, and
+PowerShell execution policy all stop being your problem. Data lands in `./data`
+on the host, so the container is disposable.
+
+The healthcheck deliberately does not ask "is the process alive" — a poller that
+has silently stopped writing looks identical to a healthy one. It checks that a
+parquet file was modified in the last 10 minutes:
+
+```bash
+docker compose ps          # STATUS shows (healthy) / (unhealthy)
+```
+
+Moving to a VPS later is the same three commands.
+
 **Windows (PowerShell):**
 
 ```powershell

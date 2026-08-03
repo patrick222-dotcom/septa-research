@@ -1,0 +1,65 @@
+# Run the archiver on a spare machine and forget about it.
+#
+#   docker compose run --rm verify     # check the feed works — DO THIS FIRST
+#   docker compose up -d               # start archiving
+#   docker compose logs -f archiver    # watch it
+#   docker compose down                # stop
+#
+# Two services rather than one: Docker's restart policy is a better crash
+# supervisor than a shell loop (it survives host reboots, which a loop does
+# not), and maintenance runs on its own clock without interrupting the poller.
+
+services:
+  # One-shot preflight. Exits non-zero if the feed writes nothing, so a wrong
+  # endpoint URL fails here rather than silently producing an empty archive.
+  verify:
+    build: .
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "ingest.archive_rt", "--once"]
+    profiles: ["verify"]   # only runs when named explicitly
+
+  archiver:
+    build: .
+    restart: unless-stopped   # survives crashes AND host reboots
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "ingest.archive_rt", "--interval", "20"]
+    logging:
+      # Without this an unattended container can fill the disk with its own
+      # logs — which would take the archive down with it.
+      driver: "json-file"
+      options: {max-size: "10m", max-file: "3"}
+    healthcheck:
+      # "Is the process alive" is not the question; a poller that has silently
+      # stopped writing looks identical to a healthy one. This checks that a
+      # parquet file was modified in the last 10 minutes.
+      test: ["CMD-SHELL", "find /app/data/raw/rt -name '*.parquet' -mmin -10 | grep -q . || exit 1"]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 3m
+
+  maintenance:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: "json-file"
+      options: {max-size: "10m", max-file: "3"}
+    # Snapshot the static feed and compact completed days, once a day.
+    # No --delete-source: reclaiming space is a decision made after looking at
+    # the numbers, not something an unattended loop does to an archive that
+    # cannot be re-collected.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          echo "[maintenance] $$(date -u +%FT%TZ) starting"
+          python -m ingest.archive_static || echo "[maintenance] static snapshot failed"
+          python -m ingest.compact || echo "[maintenance] compaction failed"
+          echo "[maintenance] sleeping 24h"
+          sleep 86400
+        done
