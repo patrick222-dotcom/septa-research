@@ -1,0 +1,57 @@
+name: septa tests
+
+# The analysis is the deliverable, so a silently broken pipeline is worse than
+# no pipeline. Runs on every push that touches the project.
+on:
+  # Push is scoped to the default branch only. Without that, a PR branch fires
+  # both `push` and `pull_request` for the same SHA and every CI run costs
+  # double -- which matters on a private repo's 2,000 min/month budget.
+  push:
+    branches: ["main"]
+    paths: ["**"]
+  pull_request:
+    paths: ["**"]
+  workflow_dispatch:
+
+# Superseded runs are wasted minutes; cancel them when a new commit lands.
+concurrency:
+  group: septa-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest tests/ -q --junitxml=junit.xml
+
+      - name: Summarize
+        if: always()
+        run: |
+          echo "### Test results" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET, pathlib
+          f = pathlib.Path("junit.xml")
+          if not f.exists():
+              print("No results produced — the run failed before pytest.")
+              raise SystemExit
+          s = ET.parse(f).getroot()
+          # junit root is <testsuites> or <testsuite> depending on version
+          suite = s if s.tag == "testsuite" else s.find("testsuite")
+          g = lambda k: int(suite.get(k, 0))
+          total, fail, err, skip = g("tests"), g("failures"), g("errors"), g("skipped")
+          print(f"**{total - fail - err - skip} passed**, {fail} failed, "
+                f"{err} errors, {skip} skipped")
+          PY

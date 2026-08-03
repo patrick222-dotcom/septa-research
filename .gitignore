@@ -1,0 +1,9 @@
+# Archived data: large, regenerable-only-by-waiting, never belongs in git.
+# Back the RT archive up somewhere durable (S3/B2) -- it cannot be re-collected.
+data/raw/
+data/derived/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

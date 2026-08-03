@@ -1,0 +1,309 @@
+"""Archive SEPTA real-time bus data to parquet.
+
+WHY THIS IS THE FIRST THING TO RUN
+----------------------------------
+GTFS-RT is a *live* feed. SEPTA does not publish history. Every minute this is
+not running is a minute of the before/after natural experiment that is gone
+permanently.
+
+The New Bus Network changes routes 35, 47M, 62, 78, 80, 89 and 106 in
+August 2026. Observations of those routes under the *old* network are a
+non-reproducible asset. Start this now, worry about analysis later.
+
+Usage
+-----
+    python -m ingest.archive_rt --once          # smoke test, one poll
+    python -m ingest.archive_rt                 # run forever, 20s interval
+    python -m ingest.archive_rt --interval 30 --source transitview
+
+Output
+------
+data/raw/rt/<feed>/dt=YYYY-MM-DD/<feed>-YYYYMMDDTHHMMSSZ.parquet
+
+One file per poll, Hive-partitioned by date so a whole month reads with
+pandas.read_parquet("data/raw/rt/vehicle_positions").
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import signal
+import sys
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from config import RAW_DIR, RT_ENDPOINTS, USER_AGENT  # noqa: E402
+
+log = logging.getLogger("archive_rt")
+
+# Polling faster than ~15s just re-reads an unchanged feed and wastes disk;
+# slower than ~60s and you start aliasing over dwell events at stops.
+DEFAULT_INTERVAL_S = 20
+REQUEST_TIMEOUT_S = 20
+
+
+class Stop(Exception):
+    """Raised on SIGINT/SIGTERM so the loop exits cleanly mid-sleep."""
+
+
+@dataclass
+class PollResult:
+    feed: str
+    rows: int
+    path: Path | None
+    error: str | None = None
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _session() -> requests.Session:
+    s = requests.Session()
+    s.headers.update({"User-Agent": USER_AGENT})
+    return s
+
+
+# ---------------------------------------------------------------- parsers
+
+
+def parse_vehicle_positions(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
+    """Parse a GTFS-RT VehiclePosition protobuf into a flat frame."""
+    from google.transit import gtfs_realtime_pb2
+
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.ParseFromString(payload)
+
+    rows = []
+    for entity in feed.entity:
+        if not entity.HasField("vehicle"):
+            continue
+        v = entity.vehicle
+        rows.append(
+            {
+                "fetched_at": fetched_at,
+                "entity_id": entity.id,
+                "trip_id": v.trip.trip_id or None,
+                "route_id": v.trip.route_id or None,
+                "direction_id": v.trip.direction_id if v.trip.HasField("direction_id") else None,
+                "start_date": v.trip.start_date or None,
+                "vehicle_id": v.vehicle.id or None,
+                "vehicle_label": v.vehicle.label or None,
+                "lat": v.position.latitude if v.HasField("position") else None,
+                "lon": v.position.longitude if v.HasField("position") else None,
+                "bearing": v.position.bearing if v.HasField("position") else None,
+                "speed": v.position.speed if v.HasField("position") else None,
+                # vehicle.timestamp is when the *bus* reported, not when we polled.
+                # Dedup on this, never on fetched_at.
+                "vehicle_ts": (
+                    datetime.fromtimestamp(v.timestamp, timezone.utc) if v.timestamp else None
+                ),
+                "stop_id": v.stop_id or None,
+                "current_status": v.current_status if v.HasField("current_status") else None,
+                "occupancy_status": (
+                    v.occupancy_status if v.HasField("occupancy_status") else None
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def parse_trip_updates(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
+    """Parse GTFS-RT TripUpdate protobuf, one row per stop_time_update.
+
+    This is the direct measure of schedule adherence: `delay` at each stop.
+    """
+    from google.transit import gtfs_realtime_pb2
+
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.ParseFromString(payload)
+
+    rows = []
+    for entity in feed.entity:
+        if not entity.HasField("trip_update"):
+            continue
+        tu = entity.trip_update
+        for stu in tu.stop_time_update:
+            ev = stu.arrival if stu.HasField("arrival") else stu.departure
+            rows.append(
+                {
+                    "fetched_at": fetched_at,
+                    "trip_id": tu.trip.trip_id or None,
+                    "route_id": tu.trip.route_id or None,
+                    "direction_id": (
+                        tu.trip.direction_id if tu.trip.HasField("direction_id") else None
+                    ),
+                    "start_date": tu.trip.start_date or None,
+                    "vehicle_id": tu.vehicle.id or None,
+                    "stop_id": stu.stop_id or None,
+                    "stop_sequence": stu.stop_sequence if stu.HasField("stop_sequence") else None,
+                    "delay_s": ev.delay if ev is not None and ev.HasField("delay") else None,
+                    "predicted_time": (
+                        datetime.fromtimestamp(ev.time, timezone.utc)
+                        if ev is not None and ev.time
+                        else None
+                    ),
+                    "schedule_relationship": (
+                        stu.schedule_relationship
+                        if stu.HasField("schedule_relationship")
+                        else None
+                    ),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def parse_transitview(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
+    """Parse SEPTA's TransitViewAll JSON.
+
+    Fallback for when the protobuf endpoints move or you'd rather not depend on
+    protobuf. Lower fidelity than GTFS-RT (no occupancy, coarser trip linkage)
+    but it carries `late`, which is schedule deviation in minutes.
+    """
+    import json
+
+    doc = json.loads(payload)
+    # Shape is {"routes": [ { "<route>": [ {bus}, ... ] } ]} -- awkward but stable.
+    buses = []
+    for group in doc.get("routes", []):
+        for route_id, vehicles in group.items():
+            for b in vehicles or []:
+                buses.append((route_id, b))
+
+    rows = []
+    for route_id, b in buses:
+        rows.append(
+            {
+                "fetched_at": fetched_at,
+                "route_id": route_id,
+                "vehicle_id": b.get("VehicleID"),
+                "trip_id": b.get("trip"),
+                "block_id": b.get("BlockID"),
+                "lat": _as_float(b.get("lat")),
+                "lon": _as_float(b.get("lng")),
+                "direction": b.get("Direction"),
+                "destination": b.get("destination"),
+                "late_min": _as_float(b.get("late")),
+                "offset_s": _as_float(b.get("Offset_sec")),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _as_float(v) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+PARSERS = {
+    "vehicle_positions": parse_vehicle_positions,
+    "trip_updates": parse_trip_updates,
+    "transitview": parse_transitview,
+}
+
+
+# ------------------------------------------------------------------ poll
+
+
+def poll_feed(session: requests.Session, feed: str, url: str, out_root: Path) -> PollResult:
+    fetched_at = _utc_now()
+    try:
+        resp = session.get(url, timeout=REQUEST_TIMEOUT_S)
+        resp.raise_for_status()
+        df = PARSERS[feed](resp.content, fetched_at)
+    except Exception as exc:  # noqa: BLE001 - a bad poll must never kill the loop
+        return PollResult(feed, 0, None, f"{type(exc).__name__}: {exc}")
+
+    if df.empty:
+        # Normal overnight when no buses are running. Don't write empty files.
+        return PollResult(feed, 0, None)
+
+    day = fetched_at.strftime("%Y-%m-%d")
+    stamp = fetched_at.strftime("%Y%m%dT%H%M%SZ")
+    out_dir = out_root / "rt" / feed / f"dt={day}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"{feed}-{stamp}.parquet"
+    df.to_parquet(path, index=False, compression="zstd")
+    return PollResult(feed, len(df), path)
+
+
+def run(feeds: list[str], interval_s: int, out_root: Path, once: bool = False) -> int:
+    session = _session()
+
+    def _handle(signum, _frame):
+        raise Stop(f"signal {signum}")
+
+    signal.signal(signal.SIGINT, _handle)
+    signal.signal(signal.SIGTERM, _handle)
+
+    polls = 0
+    written = 0
+    consecutive_errors = {f: 0 for f in feeds}
+
+    log.info("archiving %s every %ss -> %s", ", ".join(feeds), interval_s, out_root)
+    try:
+        while True:
+            started = time.monotonic()
+            for feed in feeds:
+                res = poll_feed(session, feed, RT_ENDPOINTS[feed], out_root)
+                if res.error:
+                    consecutive_errors[feed] += 1
+                    # Quiet down a persistently broken feed so the log stays readable,
+                    # but never stop trying -- outages end.
+                    if consecutive_errors[feed] <= 3 or consecutive_errors[feed] % 30 == 0:
+                        log.warning(
+                            "%s failed (%dx): %s", feed, consecutive_errors[feed], res.error
+                        )
+                else:
+                    consecutive_errors[feed] = 0
+                    if res.rows:
+                        written += 1
+                        log.info("%s %d rows -> %s", feed, res.rows, res.path.name)
+            polls += 1
+            if once:
+                break
+            time.sleep(max(0.0, interval_s - (time.monotonic() - started)))
+    except Stop as exc:
+        log.info("stopping (%s)", exc)
+
+    log.info("done: %d poll cycles, %d files written", polls, written)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument(
+        "--feeds",
+        default="vehicle_positions,trip_updates",
+        help="comma-separated: vehicle_positions, trip_updates, transitview",
+    )
+    p.add_argument("--interval", type=int, default=DEFAULT_INTERVAL_S)
+    p.add_argument("--out", type=Path, default=RAW_DIR)
+    p.add_argument("--once", action="store_true", help="single poll then exit (smoke test)")
+    p.add_argument("--verbose", "-v", action="store_true")
+    args = p.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(message)s",
+    )
+
+    feeds = [f.strip() for f in args.feeds.split(",") if f.strip()]
+    unknown = [f for f in feeds if f not in RT_ENDPOINTS]
+    if unknown:
+        p.error(f"unknown feeds: {unknown}. known: {sorted(RT_ENDPOINTS)}")
+
+    return run(feeds, args.interval, args.out, once=args.once)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

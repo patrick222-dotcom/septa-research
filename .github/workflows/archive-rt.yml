@@ -1,0 +1,88 @@
+name: septa archive rt
+
+# ---------------------------------------------------------------------------
+# READ THIS BEFORE RELYING ON IT
+#
+# GitHub Actions is a poor host for continuous archiving, and this workflow is
+# a stopgap, not the answer:
+#
+#   * A private repo gets 2,000 free Actions minutes/month. Continuous polling
+#     needs ~43,200. This CANNOT run continuously on a private repo. Public
+#     repos get unlimited minutes, which is the main reason to make the SEPTA
+#     project its own public repo.
+#   * Jobs are capped at 6 hours, so this polls for ~5h50m and relies on the
+#     next scheduled run to pick up. Expect small gaps at the seams.
+#   * Scheduled workflows are best-effort. GitHub delays or drops cron runs
+#     under load, and disables schedules entirely after 60 days of repo
+#     inactivity. A dropped run is silent data loss.
+#
+# For the August 2026 phase-1 window, a $5 VPS or a Raspberry Pi running
+# `python -m ingest.archive_rt` under systemd is strictly more reliable and
+# does not have any of these failure modes. Use this only as a backstop.
+# ---------------------------------------------------------------------------
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # four overlapping windows per day
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How long to poll, in minutes (max 350)"
+        default: "350"
+
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360 # the hard ceiling; the poll loop stops before this
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Poll the feed
+        run: |
+          MINUTES="${{ github.event.inputs.minutes || '350' }}"
+          echo "polling for ${MINUTES} minutes"
+          # SIGTERM at the deadline so the archiver's signal handler exits
+          # cleanly and the parquet already on disk is intact.
+          timeout --signal=TERM "${MINUTES}m" \
+            python -m ingest.archive_rt --interval 20 || rc=$?
+          # 124 is timeout's "deadline reached", which is the expected path.
+          if [ "${rc:-0}" -ne 0 ] && [ "${rc:-0}" -ne 124 ]; then
+            echo "archiver exited unexpectedly with ${rc}"; exit "${rc}"
+          fi
+
+      - name: Report what was captured
+        if: always()
+        run: |
+          echo "### RT archive" >> "$GITHUB_STEP_SUMMARY"
+          files=$(find data/raw/rt -name '*.parquet' 2>/dev/null | wc -l)
+          bytes=$(du -sh data/raw/rt 2>/dev/null | cut -f1 || echo 0)
+          echo "- files: ${files}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- size: ${bytes:-0}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${files}" -eq 0 ]; then
+            echo "- **No data captured.** Check the endpoint URLs in config.py." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Artifacts are the wrong long-term home (90-day retention, awkward to
+      # query) but they beat losing the data while object storage is unwired.
+      # Point this at R2/B2/S3 as soon as there is a bucket.
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rt-archive-${{ github.run_id }}
+          path: data/raw/rt
+          retention-days: 90
+          if-no-files-found: warn

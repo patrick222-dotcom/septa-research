@@ -1,0 +1,13 @@
+pandas>=2.0
+pyarrow>=14.0
+numpy>=1.24
+requests>=2.31
+gtfs-realtime-bindings>=1.0
+
+# dev
+pytest>=7.4
+
+# optional -- only for join_stop_demographics() and H3 isochrones.
+# Both pull heavy geo stacks; install when you get there, not before.
+# geopandas>=0.14
+# r5py>=0.1

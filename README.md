@@ -1,2 +1,231 @@
-# septa-research
-septa fix
+# SEPTA bus network: an independent gap analysis
+
+A data project to test whether SEPTA's New Bus Network (formerly "Bus
+Revolution") solves the problems its riders actually have — built bottom-up
+from open data rather than from the study's own framing.
+
+## Start here: sharpen the thesis before you build anything
+
+The starting intuition was that SEPTA's consultants are *biased in how they
+retrieve and frame data to confirm a hypothesis*. That is directionally right
+but aimed at the wrong target, and if you lead with it you will lose the
+argument on the first counterpunch:
+
+- The consultant (Nelson\Nygaard) ran a conventional, defensible market
+  analysis. There is no obvious data malpractice to find.
+- SEPTA moved to Swiftly for AVL/APC data, so the inputs are *better* than the
+  manual counts they replaced, not cherry-picked.
+- **TransitCenter — an independent, rider-side, pro-transit outfit — ran their
+  own equity analysis in 2024 and concluded the plan preserves or improves
+  access for most riders.** If your pitch is "the data was rigged," that study
+  is the rebuttal, and it comes from your own side of the table.
+
+The defensible version of your intuition is not about data collection. It is
+about **scope**:
+
+> The study is not biased in how it gathered data. It is constrained in what it
+> was allowed to consider, and those constraints determined the answer before
+> any data was collected.
+
+Three constraints did the work:
+
+1. **Cost-neutrality.** The redesign was required to be revenue-hour neutral.
+   A study that cannot spend money can only ever recommend *moving service from
+   one place to another*. Every problem whose solution costs money is
+   invisible to it by construction — not suppressed, just out of frame. This
+   is why the output is a map of rerouted lines rather than a program of bus
+   lanes, signal priority, and all-door boarding.
+
+2. **Boardings as the objective.** Ridership-maximization optimizes observed
+   boardings. Boardings cannot distinguish "few people want to travel here"
+   from "the service is too infrequent and unreliable to use." The model
+   resolves that ambiguity against the worst-served places — and then cutting
+   them makes the prediction come true. See `analysis/suppression.py`.
+
+3. **Speed treated as exogenous.** The network was redrawn on top of fixed
+   running speeds. But speed is a policy variable, and it is the *only* lever
+   that produces service for free: a faster bus completes more trips per
+   bus-hour, which is frequency at no additional operating cost. A study bound
+   by cost-neutrality should have made speed its central finding. It did not.
+   See `analysis/speed.py`.
+
+Lance Haver's critique — that rearranging routes does nothing about
+reliability, operator shortages, or parking-clogged streets — is the same
+observation from the rider's side. It is the strongest existing public
+criticism and your analysis should quantify it rather than repeat it.
+
+There is also a fourth problem the original study could not have anticipated,
+and it may be the strongest argument available to you:
+
+4. **The baseline moved out from under the plan.** The network was designed on
+   2021–2023 travel patterns and approved in May 2024. Then the 2025 funding
+   crisis hit: a $213M deficit, ~20% service cuts enacted, fares up 21.5%, and
+   dozens of routes eliminated. Implementation begins August 2026 — on a demand
+   surface that has been substantially reshaped since the design was fixed.
+   Whether the plan is still optimal for the city that exists now is an
+   empirical question nobody has publicly asked. **Verify the current funding
+   and service status before building on this** — it moved fast and reporting
+   from 2025 may be stale.
+
+Framed this way you are not accusing anyone of bad faith. You are saying: the
+study answered the question it was scoped to answer, and that was the wrong
+question. That is both harder to rebut and more damaging.
+
+---
+
+## Do this first (it is time-critical)
+
+**Start archiving the real-time feed today.**
+
+GTFS-RT is live-only; SEPTA publishes no history. Phase 1 of the New Bus
+Network changes routes **35, 47M, 62, 78, 80, 89, 106 in August 2026** — this
+month. Observations of those routes under the *old* network are a
+non-reproducible asset, and once the change lands the counterfactual is gone
+forever.
+
+```bash
+pip install -r requirements.txt
+python -m ingest.archive_rt --once          # smoke test one poll
+python -m ingest.archive_rt                 # then leave it running
+```
+
+Run it somewhere that stays up (a $5 VPS, a Raspberry Pi, a cron-restarted
+systemd unit). Roughly 50–200 MB/day compressed. If you get a clean
+before/after on even a few of those routes, you will have a dataset no
+consultant and no advocacy group has, and your proposal stops being an opinion
+and starts being evidence.
+
+Note: GTFS static is published in a **git repo** (`septadev/GTFS`), so
+`git log` reconstructs the scheduled network on any past date. Your *schedule*
+baseline is free and retroactive. Only the real-time data has to be caught
+live.
+
+---
+
+## The six testable hypotheses
+
+| # | Hypothesis | Data | Status |
+|---|-----------|------|--------|
+| H1 | Low-ridership routes reflect suppressed demand, not absent demand | stop ridership + ACS + LODES + GTFS | `analysis/suppression.py` |
+| H2 | Speed improvements free more service than the redesign reallocates | GTFS static, then RT archive | `analysis/speed.py` |
+| H3 | Transfer-dependent redesign penalizes off-peak riders, hidden by peak-hour averages | GTFS + r5/OTP isochrones | not built |
+| H4 | The network is calibrated to peak commutes; transit-dependent riders work off-peak shifts | LODES sector/wage + GTFS span | not built |
+| H5 | The 2025 shock invalidated the design baseline | ridership 2019 vs 2023 vs 2025 | not built |
+| H6 | Transit is uncompetitive with driving for the trips people most need | gravity OD + GTFS + car times | `analysis/unmet_demand.py` |
+
+**H2 is the one to lead with.** It produces a single number — annual bus-hours
+recoverable from speed treatment — that sits directly next to the redesign's
+own claimed $27–30M in savings. If it is larger, and it very likely is, the
+whole framing of the project is on the record as having optimized the smaller
+lever. It also runs today on GTFS static alone, no archive required.
+
+**H3 is where the equity argument actually lives.** TransitCenter found neutral
+outcomes *on average, at peak*. Averages are where this kind of harm hides.
+Run the same access-to-jobs isochrones at 5am and 11pm, disaggregate to block
+groups, and weight by zero-car households. A grid-and-transfer network degrades
+badly when frequency drops, because the transfer penalty scales with headway —
+so any harm concentrates in exactly the off-peak hours the headline analysis
+did not report. That is a specific, checkable claim.
+
+**H6 escapes SEPTA's measurement universe entirely.** Everything above still
+works inside data that only sees trips that happened *on a bus*. A trip made by
+car, or not made at all because the bus would have taken 70 minutes, leaves no
+trace in boardings, APC counts, or farebox — SEPTA is structurally blind to its
+own non-customers.
+
+The tempting fix is trip-planner search data. It is not obtainable: nobody
+publishes query logs, Google Trends is metro-level and useless at route scale,
+and scraping Maps violates the ToS (see `SOURCES.md`). So instead of *sampling*
+intent, `unmet_demand.py` **generates** it — a gravity model enumerates the
+trips a city this shape should produce, then prices each one by transit and by
+car. Where that ratio exceeds ~2, anyone with a car drives; above ~3 transit
+isn't a real option. Weight by zero-car households and you have a ranked map of
+trips people must be making somehow that transit is failing.
+
+That's better than query data for this purpose: complete rather than sampled,
+no ToS exposure, and it prices the counterfactual a boardings-based model
+cannot compute.
+
+---
+
+## What is built
+
+```
+config.py                  paths, endpoints, NBN phase route lists
+ingest/archive_rt.py       GTFS-RT -> parquet archiver (RUN THIS NOW)
+analysis/speed.py          H2: segment speeds + bus-hour recovery scenario
+analysis/suppression.py    H1: latent-demand index
+analysis/unmet_demand.py   H6: transit-vs-car competitiveness surface
+tests/                     synthetic-data validation, 49 tests
+scripts/watch_sources.py   deterministic source change detection (no LLM)
+SOURCES.md                 dataset inventory with URLs and gotchas
+COUNCIL.md                 background automation architecture
+```
+
+```bash
+python -m pytest tests/ -q                        # 49 passed
+python -m analysis.speed --gtfs data/raw/gtfs_static --target-mph 12
+```
+
+The tests use synthetic data with planted ground truth, so the arithmetic is
+verifiable without waiting on downloads. One of them
+(`test_fitting_on_all_stops_destroys_the_signal`) encodes the central
+methodological claim of H1 as an assertion: fit the demand model on all stops
+instead of well-served ones and the signal measurably degrades.
+
+**Nothing here has been run against real SEPTA data yet.** It was developed in
+a sandbox with no network access to septa.org, so every endpoint URL in
+`config.py` is from documentation, not from a successful request. Expect to fix
+at least one URL on first run.
+
+## Honest limitations
+
+- **Scheduled speed is not observed speed.** H2 on GTFS static is a *lower
+  bound*; schedules already absorb congestion as padding. The gap between
+  scheduled and observed (once you have RT archives) is itself a finding — it
+  measures how much slack SEPTA baked in to hide unreliability.
+- **The suppression index is a screening tool, not a forecast.** It produces a
+  ranked list of places where "low ridership" deserves scrutiny. Each candidate
+  needs a human look at *why* service is thin.
+- **Cost-neutrality is a real constraint, not a strawman.** SEPTA genuinely
+  cannot spend money it does not have. The argument is not "they should have
+  ignored the budget" — it is that speed treatment is the lever that produces
+  service *within* the constraint, and it was scoped out anyway.
+- **You are one person against a multi-year consultant study.** Pick the
+  narrowest defensible claim (H2), prove it cleanly, and publish that. A tight
+  argument about one lever beats a sprawling critique of everything.
+
+See `SOURCES.md` for the data inventory.
+
+---
+
+## Running the archiver on a laptop tonight
+
+```bash
+git clone https://github.com/patrick222-dotcom/septa-research.git
+cd septa-research
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+./scripts/run_archiver.sh --verify   # confirm the feed works (30 seconds)
+./scripts/run_archiver.sh            # then leave it running
+```
+
+The script verifies the feed writes real parquet before committing to an
+overnight run, keeps the machine awake (`caffeinate` on macOS,
+`systemd-inhibit` on Linux), and restarts the archiver if it crashes.
+
+**On macOS, stay plugged in.** On battery, closing the lid sleeps regardless of
+`caffeinate` and the night is lost.
+
+**Do not put the repo in OneDrive/Dropbox/iCloud.** Sync churn on thousands of
+small parquet files can corrupt or evict them, and this archive cannot be
+re-collected. Keep it local and sync a batched snapshot later — the script
+warns if it detects a synced folder.
+
+In the morning:
+
+```bash
+find data/raw/rt -name '*.parquet' | wc -l   # expect thousands
+du -sh data/raw/rt
+```
