@@ -26,13 +26,29 @@ Everything needed for H1–H5 is public. Ranked by value-to-effort.
     Do not treat a 2015 bus number and a 2024 bus number as the same
     measurement. If you claim a trend, show you handled this.
 
-### 2. SEPTA GTFS static — **has git history**
-- Repo: <https://github.com/septadev/GTFS> · Zip: <https://www3.septa.org/developer/gtfs_public.zip>
-- Because it is versioned in git, `git log` reconstructs the scheduled network
-  on *any past date*. Frequency, span, routing, stop placement — all
-  retroactive, all free.
-- This is how you get the before/after schedule baseline without having
-  planned ahead. Clone it now; a repo can be rewritten or taken down.
+### 2. SEPTA GTFS static — current feed, plus a third-party archive for history
+- Current zip: <https://www3.septa.org/developer/gtfs_public.zip> (**current only** —
+  fetching it tomorrow gets you tomorrow's network, not today's)
+- Historical: **Transitland** <https://www.transit.land/feeds/f-dr4-septa~bus> —
+  97 archived feed versions, Onestop ID `f-dr4-septa~bus`. Free Hobbyist/Academic
+  plan for non-commercial use; download via the v2 REST `/feed_versions` endpoint.
+- Changelog: <https://github.com/septadev/GTFS> — tells you *which* feed version
+  was live on a given date, and what changed. Pair it with Transitland to pull
+  the right version.
+
+> **Correction.** An earlier version of this file claimed the `septadev/GTFS`
+> repo is versioned GTFS data, so `git log` would reconstruct the network on any
+> past date "free and retroactive." **That is wrong.** Across all 269 commits on
+> `master`, the only file ever committed is `README.md` — the repo is a changelog
+> and issue tracker, not a data store. Verified 2026-08-03 by cloning the full
+> history and listing every path ever committed.
+>
+> Two consequences. Historical schedules cost an API key and a bit of work
+> instead of being free. And **the current feed is perishable**: if Transitland's
+> archive turns out to have a gap around the New Bus Network cutover, the
+> pre-change schedule is gone the same way the real-time data would be. Snapshot
+> `gtfs_public.zip` yourself alongside the RT archive — it is a few MB per
+> version and it removes the dependency entirely.
 
 ### 3. SEPTA GTFS-RT — **live only, no history, archive today**
 - `https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb`
@@ -219,7 +235,8 @@ File #1 first. It is one email and it either proves the thesis or refutes it.
 ## Suggested build order
 
 1. Start `ingest/archive_rt.py`. Today. Everything else can wait; this cannot.
-2. Clone `septadev/GTFS`, check out a pre-change commit → baseline network.
+2. Snapshot the current `gtfs_public.zip` (`python -m ingest.archive_static`),
+   and pull pre-change versions from Transitland for the baseline.
 3. Run `analysis/speed.py` on current GTFS → the bus-hours number for H2.
 4. Pull NTD cost-per-revenue-hour → convert H2 to dollars.
 5. Pull stop-level ridership + ACS + LODES, build the enriched stop table →

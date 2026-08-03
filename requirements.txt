@@ -11,3 +11,4 @@ pytest>=7.4
 # Both pull heavy geo stacks; install when you get there, not before.
 # geopandas>=0.14
 # r5py>=0.1
+networkx>=3.0  # optional: betweenness centrality in analysis/graph.py

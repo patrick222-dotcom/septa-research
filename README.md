@@ -95,10 +95,14 @@ before/after on even a few of those routes, you will have a dataset no
 consultant and no advocacy group has, and your proposal stops being an opinion
 and starts being evidence.
 
-Note: GTFS static is published in a **git repo** (`septadev/GTFS`), so
-`git log` reconstructs the scheduled network on any past date. Your *schedule*
-baseline is free and retroactive. Only the real-time data has to be caught
-live.
+The schedule side is perishable too. `gtfs_public.zip` serves only the
+*current* feed, and `septadev/GTFS` is a changelog, not a data store — it has
+never contained GTFS files (verified across all 269 commits). Historical
+versions come from [Transitland](https://www.transit.land/feeds/f-dr4-septa~bus)
+(97 archived versions, free non-commercial API key), but do not rely on a third
+party's archive having no gap at exactly the cutover you care about. The
+archiver snapshots the static zip alongside the real-time feed for that reason —
+a few MB per version buys independence.
 
 ---
 
@@ -155,15 +159,16 @@ config.py                  paths, endpoints, NBN phase route lists
 ingest/archive_rt.py       GTFS-RT -> parquet archiver (RUN THIS NOW)
 analysis/speed.py          H2: segment speeds + bus-hour recovery scenario
 analysis/suppression.py    H1: latent-demand index
+analysis/graph.py          node/edge export + structural centrality
 analysis/unmet_demand.py   H6: transit-vs-car competitiveness surface
-tests/                     synthetic-data validation, 49 tests
+tests/                     synthetic-data validation, 67 tests
 scripts/watch_sources.py   deterministic source change detection (no LLM)
 SOURCES.md                 dataset inventory with URLs and gotchas
 COUNCIL.md                 background automation architecture
 ```
 
 ```bash
-python -m pytest tests/ -q                        # 49 passed
+python -m pytest tests/ -q                        # 67 passed
 python -m analysis.speed --gtfs data/raw/gtfs_static --target-mph 12
 ```
 

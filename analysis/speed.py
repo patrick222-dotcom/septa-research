@@ -289,6 +289,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--target-mph", type=float, default=12.0,
                    help="counterfactual speed for slow segments (default 12)")
     p.add_argument("--service-days", type=int, default=300)
+    p.add_argument(
+        "--cost-per-revenue-hour", type=float, default=None,
+        help="NTD operating cost per bus revenue hour (see SOURCES.md #6). "
+             "Converts recovered bus-hours to dollars — the form that is directly "
+             "comparable to the redesign's own claimed savings.",
+    )
     p.add_argument("--top", type=int, default=25)
     p.add_argument("--out", type=Path, default=DERIVED_DIR)
     args = p.parse_args(argv)
@@ -314,9 +320,42 @@ def main(argv: list[str] | None = None) -> int:
     with pd.option_context("display.width", 200, "display.max_colwidth", 28):
         print(ranked[cols].head(args.top).to_string(index=False))
 
+    if args.cost_per_revenue_hour:
+        dollars = stats["bus_hours_saved_per_year"] * args.cost_per_revenue_hour
+        print(f"\n=== value of recovered service ===")
+        print(f"  cost per revenue hour            ${args.cost_per_revenue_hour:,.2f}")
+        print(f"  annual value of recovered hours  ${dollars:,.0f}")
+        # The redesign's own figure, for the side-by-side that is the whole point.
+        ratios = {}
+        for label, claim in (("claimed FY25 savings", 27_000_000),
+                             ("claimed FY26 savings", 30_000_000)):
+            ratios[label] = dollars / claim
+            print(f"  vs redesign {label:<20} {ratios[label]:5.2f}x")
+
+        # State what the number actually supports, not what we hoped it would.
+        # Asserting the conclusion regardless of the data is the exact failure
+        # this project accuses the redesign of.
+        best = max(ratios.values())
+        if best >= 1.0:
+            print("\n  Speed treatment is worth more than the redesign's own claimed")
+            print("  savings — the larger lever was scoped out before the study began.")
+        elif best >= 0.5:
+            print("\n  Speed treatment is the same order of magnitude as the redesign's")
+            print("  claimed savings, from a lever the study held fixed. Worth pursuing,")
+            print("  but do not overstate it: this is 'comparable', not 'dwarfs'.")
+        else:
+            print("\n  Speed treatment comes in BELOW the redesign's claimed savings on")
+            print("  these assumptions. Check --target-mph and --service-days before")
+            print("  drawing a conclusion, and if it holds, say so plainly — the H2")
+            print("  argument does not survive in its strong form.")
+        print("\n  Scheduled speed is a lower bound (timetables absorb congestion as")
+        print("  padding), so the true figure is higher — but do not claim the gap")
+        print("  until you have measured it against the RT archive.")
+    else:
+        print("\nNext: rerun with --cost-per-revenue-hour <NTD figure> to express this")
+        print("in dollars, directly comparable to the redesign's claimed savings.")
+
     print(f"\nwrote {args.out/'segment_speeds.parquet'} and {args.out/'speed_recovery.parquet'}")
-    print("\nNext: multiply bus_hours_saved_per_year by your NTD cost-per-revenue-hour")
-    print("to get a dollar figure comparable to the redesign's claimed savings.")
     return 0
 
 
