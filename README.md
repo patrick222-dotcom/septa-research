@@ -238,3 +238,39 @@ In the morning:
 find data/raw/rt -name '*.parquet' | wc -l   # expect thousands
 du -sh data/raw/rt
 ```
+
+---
+
+## Storage
+
+Raw polling writes ~590 MB/day. `ingest/compact.py` reduces that ~12x, losslessly:
+
+```bash
+python -m ingest.compact --dry-run        # measure first
+python -m ingest.compact                  # write compacted daily files
+python -m ingest.compact --delete-source  # reclaim, only after verifying
+```
+
+| | raw | compacted |
+|---|---|---|
+| per day | ~590 MB | ~49 MB |
+| per year | ~214 GB | ~18 GB |
+
+Measured on a simulated peak hour (1,200 buses, 20s polls, buses reporting every
+30s, predictions revised every ~5 min). Real feeds are messier, so treat 12x as
+an estimate, not a guarantee — run `--dry-run` on your own data.
+
+The saving is **not** a clever encoding. Parquet already does dictionary, run-length
+and delta encoding when dtypes allow. It comes from three things:
+
+1. **File count.** 4,320 tiny files per feed per day; parquet footers and column
+   statistics dominate at that size and compression never amortises.
+2. **Repeat rows.** Buses report every ~30s while we poll every 20s, and trip
+   updates re-send unchanged predictions on every poll. Repeats collapse into one
+   row carrying `first_seen`/`last_seen`/`poll_count`, so "this observation was
+   current from T1 to T2" is preserved rather than stored N times.
+3. **Wide dtypes.** float64 for coordinates that are float32 at the source, and
+   object strings for route ids drawn from ~130 values.
+
+Run it nightly. Default is non-destructive; `--delete-source` only removes the
+per-poll files after reading the compacted file back and checking the row count.
