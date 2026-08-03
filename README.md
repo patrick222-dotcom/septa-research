@@ -210,6 +210,21 @@ See `SOURCES.md` for the data inventory.
 
 ## Running the archiver on a laptop tonight
 
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/patrick222-dotcom/septa-research.git
+cd septa-research
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+powershell -ExecutionPolicy Bypass -File .\scripts\run_archiver.ps1 -Verify
+powershell -ExecutionPolicy Bypass -File .\scripts\run_archiver.ps1
+```
+
+**macOS / Linux:**
+
 ```bash
 git clone https://github.com/patrick222-dotcom/septa-research.git
 cd septa-research
@@ -224,10 +239,14 @@ The script verifies the feed writes real parquet before committing to an
 overnight run, keeps the machine awake (`caffeinate` on macOS,
 `systemd-inhibit` on Linux), and restarts the archiver if it crashes.
 
-**On macOS, stay plugged in.** On battery, closing the lid sleeps regardless of
-`caffeinate` and the night is lost.
+**Stay plugged in, and mind the lid.** On macOS, closing the lid on battery
+sleeps regardless of `caffeinate`. On Windows, `SetThreadExecutionState` blocks
+*idle* sleep but does not override the lid-close action at all — set lid-close to
+"Do nothing" while plugged in, or leave the lid open.
 
-**Do not put the repo in OneDrive/Dropbox/iCloud.** Sync churn on thousands of
+**Do not put the repo in OneDrive/Dropbox/iCloud.** This bites hardest on
+Windows, where Documents lives in OneDrive by default and Files On-Demand can
+evict local copies with no error. Sync churn on thousands of
 small parquet files can corrupt or evict them, and this archive cannot be
 re-collected. Keep it local and sync a batched snapshot later — the script
 warns if it detects a synced folder.
