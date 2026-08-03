@@ -74,12 +74,35 @@ case "$(uname -s)" in
     ;;
 esac
 
-# --- 3. restart on crash --------------------------------------------------
+# --- 3. daily maintenance -------------------------------------------------
+# Snapshot the static feed and compact yesterday's polls. Folded into this
+# script rather than left to cron: an archive that silently stops being
+# maintained is how 590 MB/day quietly becomes a disk-full outage, and asking
+# for a separate cron setup is one more step to forget.
+maybe_daily() {
+  local stamp=".last_maintenance" today
+  today=$(date -u +%F)
+  [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$today" ] && return 0
+
+  say "daily maintenance for $today"
+  # Static feed is versioned and content-addressed; a no-op most days.
+  $PY -m ingest.archive_static 2>&1 | tee -a "$LOG" || say "  static snapshot failed (continuing)"
+  # Compaction skips today by default, so it only touches completed days.
+  # Not passing --delete-source: reclaiming space is a decision you make after
+  # looking at the numbers, not something a background loop does to an archive
+  # that cannot be re-collected.
+  $PY -m ingest.compact 2>&1 | tee -a "$LOG" || say "  compaction failed (continuing)"
+  echo "$today" > "$stamp"
+}
+
+# --- 4. restart on crash --------------------------------------------------
 say "Archiving to $(pwd)/data/raw/rt — Ctrl-C to stop. Log: $LOG"
+say "Daily: static snapshot + compaction run automatically at the date rollover."
 trap 'say "stopped by user"; exit 0' INT TERM
 
 fails=0
 while true; do
+  maybe_daily
   "${WRAP[@]}" $PY -m ingest.archive_rt --interval 20 2>&1 | tee -a "$LOG"
   rc=${PIPESTATUS[0]}
   [ "$rc" -eq 0 ] && { say "archiver exited cleanly"; break; }

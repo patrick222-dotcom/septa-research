@@ -1,0 +1,14 @@
+Verifying the feed (one poll)...
+2026-08-03 16:13:20,515 INFO    archiving vehicle_positions, trip_updates, service_alerts every 20s -> /workspace/septa-research/data/raw
+2026-08-03 16:13:20,869 WARNING vehicle_positions failed (1x): ProxyError: HTTPSConnectionPool(host='www3.septa.org', port=443): Max retries exceeded with url: /gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))
+2026-08-03 16:13:21,224 WARNING trip_updates failed (1x): ProxyError: HTTPSConnectionPool(host='www3.septa.org', port=443): Max retries exceeded with url: /gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))
+2026-08-03 16:13:21,661 WARNING service_alerts failed (1x): ProxyError: HTTPSConnectionPool(host='www3.septa.org', port=443): Max retries exceeded with url: /gtfsrt/septa-pa-us/Service/rtServiceAlerts.pb (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))
+2026-08-03 16:13:21,662 INFO    done: 1 poll cycles, 0 files written
+
+FAILED: no data captured. Do not leave this running overnight.
+The endpoint URLs in config.py came from documentation, not a live
+request, so one is probably stale. Check https://www3.septa.org/developer/
+and fix RT_ENDPOINTS in config.py, then re-run this script.
+
+Quick alternative: the TransitViewAll JSON feed needs no protobuf --
+  python3 -m ingest.archive_rt --once --feeds transitview
