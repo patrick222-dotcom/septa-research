@@ -62,6 +62,21 @@ SEPTA_COUNTY_FIPS = {
     "chester": "029",
 }
 
+# Routes eliminated by the August 24, 2025 emergency budget cuts (20% service
+# reduction against a $213M deficit). Restored after Gov. Shapiro freed $394M in
+# capital funds for operations -- route 35 reappears in GTFS feed v202602150.
+#
+# This list exists because it overlaps almost entirely with the New Bus Network
+# elimination list, which is the single most important thing to know about the
+# ridership evidence: every Phase-1 route was already cut for months and then
+# brought back. Ridership measured after that episode is not steady-state, and
+# citing it to justify permanent elimination is circular.
+ELIMINATED_2025 = [
+    "1", "8", "12", "19", "30", "31", "35", "47M", "50", "62", "73", "78", "80",
+    "88", "89", "91", "106", "120", "126", "133", "150", "201", "204", "206",
+    "311", "452", "461", "462", "476", "478", "484", "BLVD DIR", "MANN LOOP",
+]
+
 # Routes in each phase of the New Bus Network rollout. Phase 1 is the natural
 # experiment: archive these before the change or lose the counterfactual.
 NBN_PHASES = {
