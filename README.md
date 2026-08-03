@@ -319,3 +319,27 @@ and delta encoding when dtypes allow. It comes from three things:
 
 Run it nightly. Default is non-destructive; `--delete-source` only removes the
 per-poll files after reading the compacted file back and checking the row count.
+
+### Starting now and moving later
+
+Do not wait for the ideal host. Every day of pre-period is doing real
+inferential work (parallel trends), and the archive is just files — migrating is
+a directory copy:
+
+```bash
+docker compose down                 # or Ctrl-C the script
+# copy ./data to the new machine, then start there
+```
+
+Compact first and it is ~49 MB/day instead of ~590.
+
+**Running on two machines at once is safe**, and worth doing across a migration
+so there is no gap at the handover. Merge the two `data/raw/rt/` trees — same
+`dt=` directories, filenames differ — and run `python -m ingest.compact`.
+Deduplication is on `(vehicle_id, vehicle_ts)`, the identity of the *bus's own
+report*, not of your poll, so overlapping captures collapse to the correct union.
+Verified: 24 raw rows from two overlapping machines compact to the 12 real
+observations, no duplicates and no gaps.
+
+The same property makes a brief outage on one machine harmless if the other was
+running.
