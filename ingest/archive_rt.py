@@ -160,6 +160,62 @@ def parse_trip_updates(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def parse_service_alerts(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
+    """Parse GTFS-RT ServiceAlerts, one row per (alert, informed entity).
+
+    These are the confound log for the before/after design. A detour, a street
+    closure, or a shuttle replacement on a comparison route during the study
+    window produces a speed and reliability change that has nothing to do with
+    the New Bus Network — and the vehicle feed cannot tell you which it was.
+    Without alerts you are left explaining anomalies after the fact instead of
+    excluding them.
+
+    Fanned out to one row per informed entity so it joins directly to route_id
+    or stop_id without unpacking nested structures later.
+    """
+    from google.transit import gtfs_realtime_pb2
+
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.ParseFromString(payload)
+
+    def _txt(translated) -> str | None:
+        return translated.translation[0].text if translated.translation else None
+
+    rows = []
+    for entity in feed.entity:
+        if not entity.HasField("alert"):
+            continue
+        a = entity.alert
+        # An alert with no active_period is active now and until withdrawn.
+        periods = list(a.active_period) or [None]
+        entities = list(a.informed_entity) or [None]
+        for period in periods:
+            for informed in entities:
+                rows.append({
+                    "fetched_at": fetched_at,
+                    "alert_id": entity.id,
+                    "cause": a.cause if a.HasField("cause") else None,
+                    "effect": a.effect if a.HasField("effect") else None,
+                    "header": _txt(a.header_text),
+                    "description": _txt(a.description_text),
+                    "active_start": (
+                        datetime.fromtimestamp(period.start, timezone.utc)
+                        if period is not None and period.start else None
+                    ),
+                    "active_end": (
+                        datetime.fromtimestamp(period.end, timezone.utc)
+                        if period is not None and period.end else None
+                    ),
+                    "route_id": (informed.route_id or None) if informed is not None else None,
+                    "stop_id": (informed.stop_id or None) if informed is not None else None,
+                    "trip_id": (
+                        (informed.trip.trip_id or None)
+                        if informed is not None and informed.HasField("trip") else None
+                    ),
+                })
+    return pd.DataFrame(rows)
+
+
 def parse_transitview(payload: bytes, fetched_at: datetime) -> pd.DataFrame:
     """Parse SEPTA's TransitViewAll JSON.
 
@@ -208,6 +264,7 @@ PARSERS = {
     "vehicle_positions": parse_vehicle_positions,
     "trip_updates": parse_trip_updates,
     "transitview": parse_transitview,
+    "service_alerts": parse_service_alerts,
 }
 
 
@@ -283,8 +340,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument(
         "--feeds",
-        default="vehicle_positions,trip_updates",
-        help="comma-separated: vehicle_positions, trip_updates, transitview",
+        default="vehicle_positions,trip_updates,service_alerts",
+        help="comma-separated: vehicle_positions, trip_updates, service_alerts, transitview",
     )
     p.add_argument("--interval", type=int, default=DEFAULT_INTERVAL_S)
     p.add_argument("--out", type=Path, default=RAW_DIR)

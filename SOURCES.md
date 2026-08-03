@@ -53,8 +53,16 @@ Everything needed for H1–H5 is public. Ranked by value-to-effort.
 ### 3. SEPTA GTFS-RT — **live only, no history, archive today**
 - `https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb`
 - `https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb`
+- `https://www3.septa.org/gtfsrt/septa-pa-us/Service/rtServiceAlerts.pb` — **archive
+  these too.** They are the confound log: a detour or street closure on a
+  comparison route during the study window produces a speed change that has
+  nothing to do with the redesign, and the vehicle feed cannot tell you which it
+  was. Without them you explain anomalies after the fact instead of excluding them.
 - JSON alternative (no protobuf): `https://www3.septa.org/api/TransitViewAll/index.php`
   — carries `late` in minutes; lower fidelity but far simpler.
+- **Capture is system-wide, not route-filtered.** These feeds return every bus on
+  every route; `archive_rt.py` stores all of it and filters only at analysis
+  time. That is deliberate — you cannot retroactively widen a capture.
 - Gives observed speed, actual headways, bunching, and schedule adherence:
   everything the scheduled-speed analysis can only bound.
 - **Unrecoverable if not captured.** See `ingest/archive_rt.py`.

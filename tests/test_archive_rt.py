@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from ingest.archive_rt import (  # noqa: E402
+    parse_service_alerts,
     parse_transitview,
     parse_trip_updates,
     parse_vehicle_positions,
@@ -181,3 +182,70 @@ def test_empty_poll_writes_no_file(tmp_path):
     res = poll_feed(S(), "vehicle_positions", "http://x", tmp_path)
     assert res.error is None and res.rows == 0 and res.path is None
     assert not list(tmp_path.rglob("*.parquet"))
+
+
+# --------------------------------------------------------- service alerts
+
+
+def _alert_feed() -> bytes:
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+
+    e = feed.entity.add()
+    e.id = "alert-1"
+    a = e.alert
+    a.cause = gtfs_realtime_pb2.Alert.CONSTRUCTION
+    a.effect = gtfs_realtime_pb2.Alert.DETOUR
+    a.header_text.translation.add(text="Route 9 detour", language="en")
+    a.description_text.translation.add(text="Ridge Ave closed", language="en")
+    per = a.active_period.add()
+    per.start = VEH_TS
+    per.end = VEH_TS + 86400
+    # Two informed entities: the alert affects a route and a specific stop.
+    a.informed_entity.add().route_id = "9"
+    a.informed_entity.add().stop_id = "S-42"
+
+    # A non-alert entity must be skipped.
+    feed.entity.add().id = "not-an-alert"
+    return feed.SerializeToString()
+
+
+def test_alerts_fan_out_one_row_per_informed_entity():
+    """Flattening here is what lets the confound log join to route_id later
+    without unpacking nested protobuf at analysis time."""
+    df = parse_service_alerts(_alert_feed(), FETCHED)
+    assert len(df) == 2
+    assert set(df["route_id"].dropna()) == {"9"}
+    assert set(df["stop_id"].dropna()) == {"S-42"}
+    assert (df["alert_id"] == "alert-1").all()
+
+
+def test_alert_carries_cause_effect_and_window():
+    df = parse_service_alerts(_alert_feed(), FETCHED)
+    row = df.iloc[0]
+    assert row["effect"] == gtfs_realtime_pb2.Alert.DETOUR
+    assert row["cause"] == gtfs_realtime_pb2.Alert.CONSTRUCTION
+    assert row["header"] == "Route 9 detour"
+    assert (row["active_end"] - row["active_start"]).total_seconds() == 86400
+
+
+def test_alert_without_active_period_still_recorded():
+    """No active_period means 'active now until withdrawn' — dropping those
+    would silently lose open-ended detours, the ones most likely to confound."""
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+    a = feed.entity.add()
+    a.id = "open-ended"
+    a.alert.informed_entity.add().route_id = "27"
+    a.alert.header_text.translation.add(text="Stop closed", language="en")
+
+    df = parse_service_alerts(feed.SerializeToString(), FETCHED)
+    assert len(df) == 1
+    assert df.iloc[0]["route_id"] == "27"
+    assert pd.isna(df.iloc[0]["active_start"])
+
+
+def test_empty_alert_feed_is_empty_frame():
+    empty = gtfs_realtime_pb2.FeedMessage()
+    empty.header.gtfs_realtime_version = "2.0"
+    assert parse_service_alerts(empty.SerializeToString(), FETCHED).empty

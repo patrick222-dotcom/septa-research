@@ -22,6 +22,10 @@ RT_ENDPOINTS = {
     "vehicle_positions": "https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb",
     "trip_updates": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb",
     "transitview": "https://www3.septa.org/api/TransitViewAll/index.php",
+    # Alerts are not optional for a before/after design. A comparison route that
+    # was detoured for three weeks looks like it had a genuine speed change, and
+    # nothing in the vehicle feed tells you which it was.
+    "service_alerts": "https://www3.septa.org/gtfsrt/septa-pa-us/Service/rtServiceAlerts.pb",
 }
 
 # --- static / historical sources ---
