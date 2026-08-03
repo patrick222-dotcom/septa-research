@@ -1,0 +1,13 @@
+# PowerShell on Windows needs CRLF. With LF-only endings, Windows PowerShell 5.1
+# fails to recognize here-string terminators and block boundaries, producing
+# parse errors that point at innocent lines (phantom redirection operators,
+# "missing closing brace" on balanced blocks).
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Everything else stays LF so the Docker/Linux path is unaffected.
+*.sh  text eol=lf
+*.py  text eol=lf
+*.yml text eol=lf
+*.md  text eol=lf

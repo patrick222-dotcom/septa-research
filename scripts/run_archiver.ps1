@@ -1,32 +1,17 @@
-<#
-.SYNOPSIS
-    Run the SEPTA GTFS-RT archiver unattended on Windows.
+# Run the SEPTA GTFS-RT archiver unattended on Windows.
+#
+#   .\scripts\run_archiver.ps1 -Verify     check the feed works, then exit
+#   .\scripts\run_archiver.ps1             verify, then archive until Ctrl-C
+#
+# If Windows blocks the script:
+#   powershell -ExecutionPolicy Bypass -File .\scripts\run_archiver.ps1 -Verify
+#
+# Deliberately avoids here-strings, Add-Type P/Invoke, and redirection-lookalike
+# characters in output. Windows PowerShell 5.1 mis-parses here-strings when a
+# file has LF-only line endings, and the resulting errors point at innocent
+# lines. .gitattributes now forces CRLF for .ps1, but the script stays simple so
+# a stray checkout setting cannot break it again.
 
-.DESCRIPTION
-    Windows equivalent of run_archiver.sh. Handles the four things that
-    otherwise silently lose a night of data:
-
-      1. A wrong endpoint URL producing a healthy-looking but empty run.
-      2. The machine sleeping.
-      3. The archiver dying with nobody to restart it.
-      4. The repo sitting in OneDrive, where sync churn on thousands of small
-         files can corrupt or evict an archive that cannot be re-collected.
-
-    Also runs the daily static-feed snapshot and archive compaction at the UTC
-    date rollover, so storage stays at ~49 MB/day instead of ~590 MB/day.
-
-.EXAMPLE
-    .\scripts\run_archiver.ps1 -Verify
-    Check the feed works, then exit. Do this first.
-
-.EXAMPLE
-    .\scripts\run_archiver.ps1
-    Verify, then archive until you press Ctrl-C.
-
-.NOTES
-    If Windows blocks the script, run it as:
-        powershell -ExecutionPolicy Bypass -File .\scripts\run_archiver.ps1
-#>
 [CmdletBinding()]
 param(
     [switch]$Verify,
@@ -37,118 +22,109 @@ param(
 $ErrorActionPreference = "Continue"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
-$logDir = "logs"
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-$log = Join-Path $logDir ("archiver-{0}.log" -f (Get-Date -Format "yyyyMMddTHHmmssZ"))
+New-Item -ItemType Directory -Force -Path "logs" | Out-Null
+$log = Join-Path "logs" ("archiver-{0}.log" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
 
 function Say([string]$msg) {
     Write-Host $msg
     Add-Content -Path $log -Value $msg
 }
 
-function Count-Parquet {
+function Get-ParquetCount {
     if (-not (Test-Path "data\raw\rt")) { return 0 }
-    @(Get-ChildItem -Path "data\raw\rt" -Filter *.parquet -Recurse -ErrorAction SilentlyContinue).Count
+    $files = Get-ChildItem -Path "data\raw\rt" -Filter "*.parquet" -Recurse -ErrorAction SilentlyContinue
+    return @($files).Count
 }
 
 # --- cloud-sync warning ---------------------------------------------------
-# OneDrive is the default location for Documents on most Windows installs, and
-# Files On-Demand can evict local copies to save space. On an archive that
-# cannot be re-collected, that is data loss with no error message.
+# OneDrive is the default Documents location on most Windows installs, and
+# Files On-Demand can evict local copies to reclaim space. On an archive that
+# cannot be re-collected, that is silent data loss.
 $cwd = (Get-Location).Path
-if ($cwd -match 'OneDrive|Dropbox|Google Drive|iCloud') {
+if ($cwd -match "OneDrive|Dropbox|Google Drive|iCloud") {
     Say "WARNING: this repo is inside a cloud-synced folder:"
     Say "         $cwd"
     Say "         Sync churn on thousands of small parquet files can corrupt them,"
     Say "         and OneDrive Files On-Demand may evict them locally."
-    Say "         Move the repo somewhere local (e.g. C:\septa) and sync a daily"
-    Say "         archive instead. Continuing in 10s..."
+    Say "         Move the repo somewhere local such as C:\septa."
+    Say "         Continuing in 10 seconds..."
     Start-Sleep -Seconds 10
 }
 
 # --- 1. verify the feed actually works ------------------------------------
 Say "Verifying the feed (one poll)..."
-$before = Count-Parquet
+$before = Get-ParquetCount
 & $Python -m ingest.archive_rt --once 2>&1 | Tee-Object -FilePath $log -Append
-$after = Count-Parquet
+$after = Get-ParquetCount
 
 if ($after -le $before) {
     Say ""
     Say "FAILED: no data captured. Do not leave this running overnight."
     Say "The endpoint URLs in config.py came from documentation, not a live"
-    Say "request, so one is probably stale. Check https://www3.septa.org/developer/"
-    Say "and fix RT_ENDPOINTS in config.py, then re-run this script."
+    Say "request, so one is probably stale. Check the SEPTA developer page at"
+    Say "https://www3.septa.org/developer/ and fix RT_ENDPOINTS in config.py."
     Say ""
-    Say "Quick alternative: the TransitViewAll JSON feed needs no protobuf --"
+    Say "Quick alternative, the TransitViewAll JSON feed needs no protobuf:"
     Say "  $Python -m ingest.archive_rt --once --feeds transitview"
     exit 1
 }
 Say "OK: feed is live and writing parquet."
-if ($Verify) { Say "Verify-only, exiting."; exit 0 }
+if ($Verify) {
+    Say "Verify-only, exiting."
+    exit 0
+}
 
 # --- 2. keep the machine awake --------------------------------------------
-# SetThreadExecutionState tells Windows this process needs the system up.
-# ES_CONTINUOUS (0x80000000) makes it persist until cleared;
-# ES_SYSTEM_REQUIRED (0x1) blocks idle sleep.
-#
-# IMPORTANT: this does NOT override the lid-close action on a laptop. Closing
-# the lid runs a separate power policy and will sleep the machine regardless.
-# Set lid-close to "Do nothing" while plugged in, or leave the lid open.
-if (-not ("PowerKeepAwake" -as [type])) {
-    Add-Type -Namespace Native -Name PowerKeepAwake -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-public static extern uint SetThreadExecutionState(uint esFlags);
-'@ -ErrorAction SilentlyContinue
+# powercfg rather than SetThreadExecutionState: no Add-Type, no P/Invoke, and
+# it survives this window closing. Note this does NOT override the lid-close
+# action, which is a separate power policy on Windows.
+Say "Disabling idle sleep on AC power..."
+& powercfg /change standby-timeout-ac 0 2>&1 | Out-Null
+& powercfg /change hibernate-timeout-ac 0 2>&1 | Out-Null
+if ($LASTEXITCODE -eq 0) {
+    Say "Idle sleep disabled while on AC power."
+} else {
+    Say "Could not change power settings automatically."
+    Say "Set Settings, System, Power, Screen and sleep to Never before leaving it."
 }
-try {
-    [Native.PowerKeepAwake]::SetThreadExecutionState(0x80000000 -bor 0x00000001) | Out-Null
-    Say "Sleep suppressed while this window is open."
-    Say "NOTE: closing a laptop lid still sleeps the machine — that is a separate"
-    Say "      power setting. Set lid-close to 'Do nothing' (plugged in), or"
-    Say "      leave the lid open. Stay on AC power."
-} catch {
-    Say "Could not suppress sleep ($($_.Exception.Message))."
-    Say "Set Settings > System > Power > Screen and sleep to Never before leaving it."
-}
+Say "IMPORTANT: closing a laptop lid still sleeps the machine. That is a separate"
+Say "           setting. Choose 'Do nothing' for lid-close while plugged in, or"
+Say "           leave the lid open. Stay on AC power."
 
 # --- 3. daily maintenance --------------------------------------------------
 $stampFile = ".last_maintenance"
 function Invoke-DailyMaintenance {
     $today = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
-    if ((Test-Path $stampFile) -and ((Get-Content $stampFile -Raw).Trim() -eq $today)) { return }
-
-    Say "daily maintenance for $today"
-    # Content-addressed; a no-op on most days.
+    if (Test-Path $stampFile) {
+        $seen = (Get-Content $stampFile -Raw).Trim()
+        if ($seen -eq $today) { return }
+    }
+    Say "Daily maintenance for $today"
+    # Content-addressed, so a no-op on most days.
     & $Python -m ingest.archive_static 2>&1 | Tee-Object -FilePath $log -Append
-    # Compaction skips today by default, so it only touches completed days.
-    # No -delete-source: reclaiming space is a decision made after looking at
-    # the numbers, not something a background loop does unattended.
+    # Compaction skips today by default, touching only completed days.
+    # No delete-source flag: reclaiming space is a decision made after looking
+    # at the numbers, not something a background loop does unattended.
     & $Python -m ingest.compact 2>&1 | Tee-Object -FilePath $log -Append
     Set-Content -Path $stampFile -Value $today
 }
 
 # --- 4. restart on crash ---------------------------------------------------
-Say "Archiving to $cwd\data\raw\rt — Ctrl-C to stop. Log: $log"
-Say "Daily: static snapshot + compaction run automatically at the UTC date rollover."
+Say "Archiving to $cwd\data\raw\rt. Press Ctrl-C to stop. Log: $log"
+Say "Daily static snapshot and compaction run automatically at the UTC rollover."
 
 $fails = 0
-try {
-    while ($true) {
-        Invoke-DailyMaintenance
-        & $Python -m ingest.archive_rt --interval $IntervalSeconds 2>&1 |
-            Tee-Object -FilePath $log -Append
-        if ($LASTEXITCODE -eq 0) { Say "archiver exited cleanly"; break }
-
-        $fails++
-        # Back off so a persistent failure does not spin, but keep retrying --
-        # outages end and the data is unrepeatable.
-        $wait = if ($fails -lt 6) { $fails * 10 } else { 60 }
-        Say "archiver exited $LASTEXITCODE (failure #$fails); restarting in ${wait}s"
-        Start-Sleep -Seconds $wait
+while ($true) {
+    Invoke-DailyMaintenance
+    & $Python -m ingest.archive_rt --interval $IntervalSeconds 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -eq 0) {
+        Say "Archiver exited cleanly."
+        break
     }
-}
-finally {
-    # Release the sleep suppression so the machine can rest once we stop.
-    try { [Native.PowerKeepAwake]::SetThreadExecutionState(0x80000000) | Out-Null } catch {}
-    Say "stopped"
+    $fails = $fails + 1
+    # Back off so a persistent failure does not spin, but keep retrying.
+    # Outages end, and the data is unrepeatable.
+    if ($fails -lt 6) { $wait = $fails * 10 } else { $wait = 60 }
+    Say "Archiver exited $LASTEXITCODE (failure $fails). Restarting in $wait seconds."
+    Start-Sleep -Seconds $wait
 }
