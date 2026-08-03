@@ -117,6 +117,7 @@ a few MB per version buys independence.
 | H5 | The 2025 shock invalidated the design baseline | ridership 2019 vs 2023 vs 2025 | not built |
 | H6 | Transit is uncompetitive with driving for the trips people most need | gravity OD + GTFS + car times | `analysis/unmet_demand.py` |
 | H7 | The routes called low-ridership were eliminated for months first, so the evidence is circular | 2025 cut list + stop ridership | `analysis/recovery.py` |
+| H8 | Receiving routes cannot absorb displaced riders at peak, and crowding suppresses the metric that would show it | GTFS + stop ridership + RT occupancy | `analysis/absorption.py` |
 
 **H2 is the one to lead with.** It produces a single number — annual bus-hours
 recoverable from speed treatment — that sits directly next to the redesign's
@@ -162,15 +163,16 @@ analysis/speed.py          H2: segment speeds + bus-hour recovery scenario
 analysis/suppression.py    H1: latent-demand index
 analysis/graph.py          node/edge export + structural centrality
 analysis/recovery.py       H7: 2025-cut vs NBN overlap + recovery test
+analysis/absorption.py     H8: receiving-route capacity and crowding risk
 analysis/unmet_demand.py   H6: transit-vs-car competitiveness surface
-tests/                     synthetic-data validation, 86 tests
+tests/                     synthetic-data validation, 99 tests
 scripts/watch_sources.py   deterministic source change detection (no LLM)
 SOURCES.md                 dataset inventory with URLs and gotchas
 COUNCIL.md                 background automation architecture
 ```
 
 ```bash
-python -m pytest tests/ -q                        # 86 passed
+python -m pytest tests/ -q                        # 99 passed
 python -m analysis.speed --gtfs data/raw/gtfs_static --target-mph 12
 ```
 
