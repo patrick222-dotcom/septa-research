@@ -34,12 +34,29 @@ Commonwealth authority and a subject agency. Key points:
 
 Statewide guidance and appeal forms: <https://www.openrecords.pa.gov/>
 
-## Where to send it
+## Where to send it — and use their form
 
-SEPTA's Open Records Officer. Check the current contact at
-<https://wwww.septa.org/> (search "Right to Know") before sending — the
-individual changes. Submitting on the agency's own RTKL form, where one exists,
-avoids a procedural rejection.
+**SEPTA requires the statewide Standard RTKL Request Form.** A free-form letter
+or email can be rejected on procedure regardless of how well it is written, so
+put the numbered items below into the form's "records sought" box rather than
+sending them as a letter.
+
+- **Open Records Officer:** C. Neil Petersen, Esq., Deputy General Counsel —
+  Corporate Litigation
+- **Address:** SEPTA Legal Division, 5th Floor, 1234 Market Street,
+  Philadelphia, PA 19107-3780
+- **Email:** SEPTA has a dedicated RTKL mailbox — get the current address from
+  <https://wwww.septa.org/customer-service/> (search "Right to Know"). Do not
+  guess it; a bounced request wastes the five-day clock.
+- **The form:** the statewide Standard RTKL Request Form, linked from the same
+  SEPTA page and also at <https://www.openrecords.pa.gov/>
+
+The form requires your **name and a physical mailing address or PO box** —
+email alone is not sufficient under the statute. Records sought must be
+described with enough specificity that the agency can identify them, which is
+what the numbered items below are written to do.
+
+Verify the officer's name before sending; the individual changes.
 
 ---
 
