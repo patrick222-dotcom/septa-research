@@ -45,9 +45,8 @@ sending them as a letter.
   Corporate Litigation
 - **Address:** SEPTA Legal Division, 5th Floor, 1234 Market Street,
   Philadelphia, PA 19107-3780
-- **Email:** SEPTA has a dedicated RTKL mailbox — get the current address from
-  <https://wwww.septa.org/customer-service/> (search "Right to Know"). Do not
-  guess it; a bounced request wastes the five-day clock.
+- **Email:** **openrecordsofficer@septa.org** (confirmed 2026-08-03). Address
+  the message to the Open Records Officer and attach both pages of the form.
 - **The form:** the statewide Standard RTKL Request Form, linked from the same
   SEPTA page and also at <https://www.openrecords.pa.gov/>
 
@@ -148,3 +147,25 @@ demand-side signal the agency already has — a record of trips people tried and
 failed to make. It is worth a second, narrower request once the first is
 resolved; bundling it in weakens the first by making the whole thing look like
 a fishing expedition.
+
+
+---
+
+## Filing status
+
+- [x] Request drafted
+- [x] SEPTA requires the statewide Standard RTKL Request Form (not a letter)
+- [x] Form filled — agency, date, email delivery, electronic copies, $100 fee
+      notification threshold, no certified copies, and all six records items
+- [ ] **Requester must complete before sending:** full name, mailing address,
+      city, state, zip, telephone (optional), and **tick the affirmation
+      checkbox** — leaving it unchecked can get the request denied and any
+      appeal dismissed
+- [ ] Sent to openrecordsofficer@septa.org
+- [ ] Response due (5 business days from submission)
+
+Keep a copy of both pages. The appeal window is 15 business days from a denial
+or deemed denial, and the Office of Open Records will want that copy.
+
+If the filled PDF is lost, regenerate it: the form is the statewide standard
+form, and the six numbered items are in the draft above.
