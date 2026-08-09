@@ -157,3 +157,41 @@ def test_non_bus_routes_excluded(tmp_path):
     r["route_type"] = "0"
     r.to_csv(feed / "routes.txt", index=False)
     assert build_segments(load_gtfs(feed)).empty
+
+
+def test_load_gtfs_handles_septa_nested_zip(tmp_path):
+    """SEPTA's gtfs_public.zip contains google_bus.zip and google_rail.zip with
+    no .txt at the top level. Every GTFS-based hypothesis breaks without this."""
+    import io, zipfile
+    feed = _mk_feed(tmp_path)
+
+    def inner(route_type: str) -> bytes:
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            for f in feed.glob("*.txt"):
+                data = f.read_text()
+                if f.name == "routes.txt":
+                    data = data.replace(",3\n", f",{route_type}\n")
+                z.writestr(f.name, data)
+        return b.getvalue()
+
+    nested = tmp_path / "gtfs_public.zip"
+    with zipfile.ZipFile(nested, "w") as z:
+        z.writestr("google_bus.zip", inner("3"))
+        z.writestr("google_rail.zip", inner("2"))
+
+    bus = load_gtfs(nested)                       # defaults to bus
+    assert set(bus["routes"]["route_type"]) == {"3"}
+    assert not build_segments(bus).empty
+
+    rail = load_gtfs(nested, feed="rail")
+    assert set(rail["routes"]["route_type"]) == {"2"}
+
+
+def test_load_gtfs_nested_without_any_feed_raises_clearly(tmp_path):
+    import zipfile
+    bad = tmp_path / "empty.zip"
+    with zipfile.ZipFile(bad, "w") as z:
+        z.writestr("readme.md", "not a feed")
+    with pytest.raises(FileNotFoundError, match="nested feed zip"):
+        load_gtfs(bad)

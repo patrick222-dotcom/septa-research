@@ -68,21 +68,40 @@ def feed_identity(payload: bytes) -> dict:
     how you later match a snapshot to the changelog entry that describes it.
     """
     ident = {"sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload)}
+
+    def _read_feed_info(zf: zipfile.ZipFile, into: dict) -> bool:
+        if "feed_info.txt" not in zf.namelist():
+            return False
+        with zf.open("feed_info.txt") as fh:
+            lines = fh.read().decode("utf-8-sig").splitlines()
+        if len(lines) < 2:
+            return False
+        hdr = [h.strip() for h in lines[0].split(",")]
+        row = [v.strip() for v in lines[1].split(",")]
+        info = dict(zip(hdr, row))
+        for k in ("feed_version", "feed_start_date", "feed_end_date"):
+            if k in info:
+                into[k] = info[k]
+        return True
+
     try:
         import io
 
         with zipfile.ZipFile(io.BytesIO(payload)) as zf:
-            ident["files"] = len(zf.namelist())
-            if "feed_info.txt" in zf.namelist():
-                with zf.open("feed_info.txt") as fh:
-                    lines = fh.read().decode("utf-8-sig").splitlines()
-                if len(lines) >= 2:
-                    hdr = [h.strip() for h in lines[0].split(",")]
-                    row = [v.strip() for v in lines[1].split(",")]
-                    info = dict(zip(hdr, row))
-                    for k in ("feed_version", "feed_start_date", "feed_end_date"):
-                        if k in info:
-                            ident[k] = info[k]
+            names = zf.namelist()
+            ident["files"] = len(names)
+            if not _read_feed_info(zf, ident):
+                # SEPTA's gtfs_public.zip holds google_bus.zip and
+                # google_rail.zip rather than any .txt, so feed_info lives one
+                # level down. Without this the version reads as "?" and a
+                # snapshot cannot be matched to its changelog entry.
+                for inner in (n for n in names if n.endswith(".zip")):
+                    with zf.open(inner) as fh:
+                        blob = io.BytesIO(fh.read())
+                    with zipfile.ZipFile(blob) as izf:
+                        if _read_feed_info(izf, ident):
+                            ident["feed_source"] = inner
+                            break
     except zipfile.BadZipFile:
         # Worth recording rather than raising: a non-zip response is usually an
         # outage page, and knowing the feed was broken at time T is a finding.

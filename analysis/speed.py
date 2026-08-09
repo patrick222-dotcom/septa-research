@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import io
 import sys
 import zipfile
 from pathlib import Path
@@ -76,8 +77,20 @@ TIME_PERIODS = [
 # ------------------------------------------------------------------ io
 
 
-def load_gtfs(path: Path) -> dict[str, pd.DataFrame]:
-    """Load the GTFS tables we need, from either a directory or a .zip."""
+def load_gtfs(path: Path, feed: str = "bus") -> dict[str, pd.DataFrame]:
+    """Load the GTFS tables we need.
+
+    Accepts three layouts, because SEPTA's is not the common one:
+
+      * a directory of .txt files
+      * a flat .zip with .txt files at the top level
+      * **a .zip containing nested feed zips** — SEPTA's `gtfs_public.zip` holds
+        `google_bus.zip` and `google_rail.zip` rather than any .txt at all.
+
+    `feed` selects which nested zip to open when there is more than one. Default
+    "bus", since every hypothesis in this project is about the bus network;
+    pass "rail" for Regional Rail.
+    """
     needed = {
         "stop_times": ["trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence"],
         "trips": ["trip_id", "route_id", "service_id", "direction_id"],
@@ -97,6 +110,32 @@ def load_gtfs(path: Path) -> dict[str, pd.DataFrame]:
 
     if path.is_file() and path.suffix == ".zip":
         with zipfile.ZipFile(path) as zf:
+            names = zf.namelist()
+            if not any(n.endswith("stop_times.txt") for n in names):
+                # Nested layout. Pick the inner feed and read it from memory —
+                # extracting to a temp dir would work but leaves 20 MB behind on
+                # every call.
+                inner = [n for n in names if n.endswith(".zip")]
+                if not inner:
+                    raise FileNotFoundError(
+                        f"{path} has no stop_times.txt and no nested feed zip; "
+                        f"contents: {names[:10]}"
+                    )
+                match = [n for n in inner if feed.lower() in n.lower()] or inner
+                if len(match) > 1:
+                    log.warning("multiple feeds match %r: %s — using %s",
+                                feed, match, match[0])
+                log.info("nested GTFS: reading %s from %s", match[0], path.name)
+                with zf.open(match[0]) as fh:
+                    payload = io.BytesIO(fh.read())
+                with zipfile.ZipFile(payload) as inner_zf:
+                    for name in needed:
+                        with inner_zf.open(f"{name}.txt") as f2:
+                            out[name] = _read(name, f2)
+                log.info("loaded GTFS: %s",
+                         ", ".join(f"{k}={len(v):,}" for k, v in out.items()))
+                return out
+
             for name in needed:
                 with zf.open(f"{name}.txt") as fh:
                     out[name] = _read(name, fh)

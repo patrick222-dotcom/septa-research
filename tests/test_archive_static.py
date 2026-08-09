@@ -123,3 +123,51 @@ def test_non_zip_response_is_recorded_not_raised(tmp_path, monkeypatch):
     res = snapshot(tmp_path)
     assert res["stored"] and res["error"] == "not a valid zip"
     assert json.loads((tmp_path / "gtfs_static" / "index.json").read_text())[0]["error"]
+
+
+# ------------------------------------------------- nested (SEPTA's layout)
+
+
+def _nested_zip(feed_version: str = "v202607261") -> bytes:
+    """SEPTA's real shape: gtfs_public.zip contains google_bus.zip and
+    google_rail.zip, with no .txt at the top level at all."""
+    def inner(fv: str) -> bytes:
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("feed_info.txt",
+                       "feed_publisher_name,feed_version,feed_start_date,feed_end_date\n"
+                       f"SEPTA,{fv},20260712,20260808\n")
+            z.writestr("stops.txt", "stop_id,stop_name\nS1,Alpha\n")
+        return b.getvalue()
+
+    outer = io.BytesIO()
+    with zipfile.ZipFile(outer, "w") as z:
+        z.writestr("google_bus.zip", inner(feed_version))
+        z.writestr("google_rail.zip", inner(feed_version))
+    return outer.getvalue()
+
+
+def test_identity_descends_into_nested_feed_zips():
+    """Without this the version reads as '?' and a snapshot cannot be matched
+    to the changelog entry describing it."""
+    ident = feed_identity(_nested_zip("v202607261"))
+    assert ident["feed_version"] == "v202607261"
+    assert ident["feed_start_date"] == "20260712"
+    assert ident["feed_source"] == "google_bus.zip"
+
+
+def test_nested_and_flat_are_still_distinguished_by_hash():
+    assert feed_identity(_nested_zip("v1"))["sha256"] != feed_identity(_zip("v1"))["sha256"]
+
+
+def test_nested_zip_without_feed_info_does_not_crash():
+    outer = io.BytesIO()
+    with zipfile.ZipFile(outer, "w") as z:
+        inner = io.BytesIO()
+        with zipfile.ZipFile(inner, "w") as iz:
+            iz.writestr("stops.txt", "stop_id\nS1\n")
+        z.writestr("google_bus.zip", inner.getvalue())
+    ident = feed_identity(outer.getvalue())
+    assert "feed_version" not in ident
+    assert ident["files"] == 1        # still records what it saw
+    assert "error" not in ident       # a valid zip, just without feed_info
