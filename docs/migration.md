@@ -52,16 +52,23 @@ Overlap is free, so start the new host **before** stopping the old one.
 ```powershell
 git clone https://github.com/patrick222-dotcom/septa-research C:\septa
 cd C:\septa
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m ingest.archive_rt --once          # prove the feed works before leaving it
-powershell -ExecutionPolicy Bypass -File .\scripts\run_archiver.ps1 -Python C:\septa\.venv\Scripts\python.exe
+powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap_host.ps1
 ```
 
-The runner now disables idle sleep on **both** AC and battery, and warns if it
-is running unplugged. Still plug it in: with sleep disabled, on battery the
-machine runs until it dies rather than suspending.
+`bootstrap_host.ps1` does the whole setup and stops with something actionable at
+each thing that has actually cost this project capture time: no Python 3.10+, a
+failed `pyarrow` wheel, a repo sitting inside OneDrive, an endpoint that returns
+nothing. It builds the venv, installs dependencies, proves the live feed writes
+parquet, and disables idle sleep on **both** AC and battery. Add `-Start` to
+launch the archiver straight afterwards.
+
+No git on the old laptop? Copy the repo folder across on a USB stick instead and
+run the same command — the script only needs the repo, not git. Do not copy
+`.venv`; it hardcodes paths and Python version. Copying `data/` is unnecessary
+too, and step 3 is the correct way to bring the archive over.
+
+Still plug it in: with sleep disabled, a machine on battery runs flat rather
+than suspending.
 
 Docker is an alternative (`docker compose up -d`, `restart: unless-stopped`
 survives host reboots) but only worth it if Docker is already working on that
@@ -83,19 +90,44 @@ Let both hosts run in parallel for at least one full peak before cutting over.
 
 ### 3. Stop the old host, then merge
 
-Stop the archiver on the old laptop (Ctrl-C), then copy **only the raw poll
-directories**:
+Stop the archiver on **this** laptop (Ctrl-C). The new host keeps running
+throughout — that is the point of the overlap.
+
+Copy **only the raw poll directories**. A USB drive is the path of least
+resistance; setting up SMB between two home laptops is more friction than this
+step deserves.
 
 ```powershell
-# from the old host, onto the new one
-robocopy C:\septa\data\raw\rt \\NEWHOST\septa\data\raw\rt /E /XF "*-????-??-??.parquet"
+# on the old host: stage onto a USB drive (E: here)
+robocopy C:\septa\data\raw\rt E:\septa-archive\rt /E /XF "*-????-??-??.parquet"
+```
+
+```powershell
+# on the new host: merge it in
+robocopy E:\septa-archive\rt C:\septa\data\raw\rt /E /XF "*-????-??-??.parquet"
 ```
 
 `/XF` excludes the compacted per-day files, which is the collision described
-above. Then on the new host:
+above — they are regenerated from raw in a moment. `robocopy` merges into
+existing `dt=*` directories rather than replacing them, which is what makes the
+two hosts' polls land side by side.
+
+Then on the new host, drop any compacted files and rebuild them from the merged
+raw archive:
 
 ```powershell
-Get-ChildItem C:\septa\data\raw\rt -Filter "*-????-??-??.parquet" | Remove-Item
+# look first -- this deletes from an archive that cannot be recollected
+Get-ChildItem C:\septa\data\raw\rt -Recurse -Filter "*-????-??-??.parquet"
+```
+
+Every path listed should sit directly under a feed directory and be named
+`<feed>-YYYY-MM-DD.parquet`. Raw poll files live one level deeper, inside
+`dt=*`, and are named `<feed>-YYYYMMDDTHHMMSSZ.parquet` — no dashes in the
+timestamp, so they cannot match this pattern. If anything under a `dt=` folder
+appears in that list, stop and work out why before deleting.
+
+```powershell
+Get-ChildItem C:\septa\data\raw\rt -Recurse -Filter "*-????-??-??.parquet" | Remove-Item
 python -m ingest.compact --dry-run
 python -m ingest.compact
 ```
