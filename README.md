@@ -1,5 +1,11 @@
 # SEPTA bus network: an independent gap analysis
 
+> **Picking this up fresh? Read [`HANDOFF.md`](HANDOFF.md) first.** It has the
+> current machine state, what has been verified against real data versus only
+> synthetic, the two bugs that real hardware exposed, and the prioritised next
+> actions.
+
+
 A data project to test whether SEPTA's New Bus Network (formerly "Bus
 Revolution") solves the problems its riders actually have — built bottom-up
 from open data rather than from the study's own framing.
