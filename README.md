@@ -171,14 +171,14 @@ analysis/graph.py          node/edge export + structural centrality
 analysis/recovery.py       H7: 2025-cut vs NBN overlap + recovery test
 analysis/absorption.py     H8: receiving-route capacity and crowding risk
 analysis/unmet_demand.py   H6: transit-vs-car competitiveness surface
-tests/                     synthetic-data validation, 99 tests
+tests/                     synthetic-data validation, 131 tests
 scripts/watch_sources.py   deterministic source change detection (no LLM)
 SOURCES.md                 dataset inventory with URLs and gotchas
 COUNCIL.md                 background automation architecture
 ```
 
 ```bash
-python -m pytest tests/ -q                        # 99 passed
+python -m pytest tests/ -q                        # 131 passed
 python -m analysis.speed --gtfs data/raw/gtfs_static --target-mph 12
 ```
 

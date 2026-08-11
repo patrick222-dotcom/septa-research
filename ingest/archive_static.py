@@ -21,7 +21,7 @@ every week or two, so most runs are a no-op.
 Usage
 -----
     python -m ingest.archive_static                 # snapshot if changed
-    python -m ingest.archive_static --force         # store even if unchanged
+    python -m ingest.archive_static --force         # rewrite even if unchanged
     python -m ingest.archive_static --list          # what has been captured
 """
 
@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import json
 import logging
+import re
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -109,6 +110,32 @@ def feed_identity(payload: bytes) -> dict:
     return ident
 
 
+# One set of bytes gets exactly one file. The name carries the capture time so
+# the archive is still self-describing if index.json is ever lost, and the hash
+# so the file a given feed belongs in can be found without consulting the index.
+_NAME_TS = "%Y%m%dT%H%M%SZ"
+_NAME_RE = re.compile(r"^gtfs-(\d{8}T\d{6}Z)-[0-9a-f]{12}\.zip$")
+
+
+def _stored_name(out_dir: Path, sha256: str) -> str | None:
+    """Filename an existing copy of these exact bytes is already under, if any.
+
+    Looked up on disk rather than in the index so that re-storing stays
+    idempotent even when index.json has been lost or corrupted: the zips are
+    the archive, the index only describes them.
+    """
+    names = sorted(p.name for p in out_dir.glob(f"gtfs-*-{sha256[:12]}.zip"))
+    return names[0] if names else None
+
+
+def _captured_at_from_name(name: str) -> str | None:
+    """Recover a capture time from a filename, for when the index cannot say."""
+    m = _NAME_RE.match(name)
+    if not m:
+        return None
+    return datetime.strptime(m.group(1), _NAME_TS).replace(tzinfo=timezone.utc).isoformat()
+
+
 def load_index(root: Path) -> list[dict]:
     f = root / "gtfs_static" / "index.json"
     if not f.exists():
@@ -129,13 +156,31 @@ def snapshot(root: Path = RAW_DIR, url: str = GTFS_STATIC_ZIP, force: bool = Fal
         log.info("feed unchanged (sha %s) — nothing stored", ident["sha256"][:12])
         return {**ident, "stored": False}
 
-    now = _utc_now()
     out_dir = root / "gtfs_static"
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"gtfs-{now.strftime('%Y%m%dT%H%M%SZ')}-{ident['sha256'][:12]}.zip"
+
+    # A forced re-store of bytes already held rewrites the file they are already
+    # under, instead of minting a second copy under the current timestamp. Taking
+    # the name from the clock made whether that second copy appeared depend on
+    # which side of a second boundary the run landed on, and every extra copy is
+    # a file the index does not list — exactly the drift the index is supposed to
+    # be trustworthy against.
+    existing = _stored_name(out_dir, ident["sha256"])
+    prior = next((e for e in index if e.get("sha256") == ident["sha256"]), None)
+    if existing is None:
+        now = _utc_now()
+        name = f"gtfs-{now.strftime(_NAME_TS)}-{ident['sha256'][:12]}.zip"
+        captured_at = now.isoformat()
+    else:
+        # First capture wins: a repair run must not restamp a feed version as
+        # having appeared later than it did.
+        name = existing
+        captured_at = ((prior or {}).get("captured_at")
+                       or _captured_at_from_name(name)
+                       or _utc_now().isoformat())
     (out_dir / name).write_bytes(payload)
 
-    entry = {**ident, "captured_at": now.isoformat(), "file": name, "url": url}
+    entry = {**ident, "captured_at": captured_at, "file": name, "url": url}
     # Storage is content-addressed, so one entry per unique feed. Appending
     # blindly would let --force (or a re-run after index corruption) grow the
     # index past what is actually on disk, and the index is the thing you later
@@ -145,16 +190,20 @@ def snapshot(root: Path = RAW_DIR, url: str = GTFS_STATIC_ZIP, force: bool = Fal
     index.sort(key=lambda e: e["captured_at"])
     (out_dir / "index.json").write_text(json.dumps(index, indent=2) + "\n")
 
-    log.info("stored %s (%.1f MB, feed_version=%s)",
+    log.info("%s %s (%.1f MB, feed_version=%s)",
+             "rewrote" if existing else "stored",
              name, len(payload) / 1e6, ident.get("feed_version", "?"))
-    return {**entry, "stored": True}
+    # `rewrote` stays out of `entry`, and so out of index.json: it describes
+    # this run, not the feed version.
+    return {**entry, "stored": True, "rewrote": existing is not None}
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--url", default=GTFS_STATIC_ZIP)
     p.add_argument("--out", type=Path, default=RAW_DIR)
-    p.add_argument("--force", action="store_true", help="store even if byte-identical")
+    p.add_argument("--force", action="store_true",
+                   help="rewrite the stored copy even if byte-identical")
     p.add_argument("--list", action="store_true", help="show what has been captured")
     args = p.parse_args(argv)
 
@@ -177,7 +226,11 @@ def main(argv: list[str] | None = None) -> int:
         log.error("snapshot failed: %s: %s", type(exc).__name__, exc)
         return 1
 
-    print("stored" if res["stored"] else "unchanged", res["sha256"][:12])
+    if not res["stored"]:
+        state = "unchanged"
+    else:
+        state = "rewrote" if res["rewrote"] else "stored"
+    print(state, res["sha256"][:12])
     return 0
 
 
