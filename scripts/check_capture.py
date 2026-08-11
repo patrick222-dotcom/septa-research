@@ -20,6 +20,7 @@ Usage
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from collections import defaultdict
@@ -142,17 +143,38 @@ def _load(feed: str, root: Path) -> pd.DataFrame:
     return pd.concat([pd.read_parquet(f) for f in files[-200:]], ignore_index=True)
 
 
-def main() -> int:
-    root = RAW_DIR
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument(
+        "--root", type=Path, default=RAW_DIR,
+        help="archive to inspect. Accepts a UNC path, so the capture host can be "
+             r"checked from another machine on the LAN: --root \\OLDLAPTOP\septa\data\raw",
+    )
+    p.add_argument(
+        "--quiet", action="store_true",
+        help="continuity only, no feed contents. Fast over a network share, and "
+             "the right mode for a scheduled watchdog -- exit 0 means capturing.",
+    )
+    args = p.parse_args(argv)
+
+    root = args.root
+    if not root.exists():
+        print(f"archive root not found: {root}")
+        print("If this is a network path, check the host is awake and the share is")
+        print("reachable. An unreachable share and a dead archiver look the same")
+        print("from here, which is worth knowing before you trust a green result.")
+        return 1
     print(f"archive root: {root}\n")
+
+    # First, because a stale archiver makes everything below it stale too.
+    stale = report_continuity(root)
+    if args.quiet:
+        return stale
+    print()
 
     total_bytes = sum(f.stat().st_size for f in root.rglob("*.parquet"))
     n_files = len(list(root.rglob("*.parquet")))
     print(f"{n_files:,} parquet files, {total_bytes/1e6:.1f} MB on disk\n")
-
-    # First, because a stale archiver makes everything below it stale too.
-    stale = report_continuity(root)
-    print()
 
     vp = _load("vehicle_positions", root)
     if vp.empty:
