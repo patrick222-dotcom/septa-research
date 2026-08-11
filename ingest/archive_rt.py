@@ -27,6 +27,7 @@ pandas.read_parquet("data/raw/rt/vehicle_positions").
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import signal
 import sys
@@ -293,7 +294,78 @@ def poll_feed(session: requests.Session, feed: str, url: str, out_root: Path) ->
     return PollResult(feed, len(df), path)
 
 
-def run(feeds: list[str], interval_s: int, out_root: Path, once: bool = False) -> int:
+class KeepAwake:
+    """Hold a Windows power request for as long as the archiver is polling.
+
+    `powercfg /change standby-timeout-ac 0` is not sufficient on a Modern
+    Standby (S0 low power idle) machine, which is most laptops made since about
+    2019. There, the system does not idle-sleep on a timer -- it enters Modern
+    Standby when the display goes off, which is a *separate* timeout, 30 minutes
+    by default. Once in Modern Standby the Desktop Activity Moderator suspends
+    ordinary Win32 processes, so the archiver stops polling while its PID stays
+    alive and its log shows no error. Observed on the capture host: 20.8 minutes
+    lost from the middle of an AM peak, with the process apparently healthy
+    either side.
+
+    SetThreadExecutionState is the documented fix and needs no elevation and no
+    change to the machine's power policy, so it travels with the code to any
+    host. ES_DISPLAY_REQUIRED is included deliberately: on Modern Standby the
+    display timeout is the trigger, and ES_SYSTEM_REQUIRED alone does not
+    reliably prevent the transition. The cost is a screen that stays on, which
+    is the right trade for a dedicated capture host and is why it can be turned
+    off with --allow-sleep.
+
+    A no-op on anything other than Windows, and best-effort everywhere: failing
+    to hold the request must never stop the capture.
+    """
+
+    ES_CONTINUOUS = 0x80000000
+    ES_SYSTEM_REQUIRED = 0x00000001
+    ES_DISPLAY_REQUIRED = 0x00000002
+
+    def __init__(self, keep_display: bool = True) -> None:
+        self.keep_display = keep_display
+        self._held = False
+
+    def __enter__(self) -> "KeepAwake":
+        if sys.platform != "win32":
+            return self
+        flags = self.ES_CONTINUOUS | self.ES_SYSTEM_REQUIRED
+        if self.keep_display:
+            flags |= self.ES_DISPLAY_REQUIRED
+        try:
+            import ctypes
+
+            # Returns the previous state, or 0 on failure.
+            if ctypes.windll.kernel32.SetThreadExecutionState(flags):
+                self._held = True
+                # ASCII only: the log is read through PowerShell, which renders
+                # non-ASCII as mojibake and makes a diagnostic harder to read.
+                log.info("holding power request (system%s): this machine will not "
+                         "enter Modern Standby while archiving",
+                         " + display" if self.keep_display else "")
+            else:
+                log.warning("SetThreadExecutionState refused; on a Modern Standby "
+                            "machine capture may stop when the display sleeps")
+        except Exception as exc:  # pragma: no cover - platform specific
+            log.warning("could not hold a power request (%s); "
+                        "set the display timeout to Never as a fallback", exc)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        if not self._held:
+            return
+        try:
+            import ctypes
+
+            ctypes.windll.kernel32.SetThreadExecutionState(self.ES_CONTINUOUS)
+            log.info("released power request")
+        except Exception:  # pragma: no cover - platform specific
+            pass
+
+
+def run(feeds: list[str], interval_s: int, out_root: Path, once: bool = False,
+        keep_awake: bool = True) -> int:
     session = _session()
 
     def _handle(signum, _frame):
@@ -307,30 +379,33 @@ def run(feeds: list[str], interval_s: int, out_root: Path, once: bool = False) -
     consecutive_errors = {f: 0 for f in feeds}
 
     log.info("archiving %s every %ss -> %s", ", ".join(feeds), interval_s, out_root)
-    try:
-        while True:
-            started = time.monotonic()
-            for feed in feeds:
-                res = poll_feed(session, feed, RT_ENDPOINTS[feed], out_root)
-                if res.error:
-                    consecutive_errors[feed] += 1
-                    # Quiet down a persistently broken feed so the log stays readable,
-                    # but never stop trying -- outages end.
-                    if consecutive_errors[feed] <= 3 or consecutive_errors[feed] % 30 == 0:
-                        log.warning(
-                            "%s failed (%dx): %s", feed, consecutive_errors[feed], res.error
-                        )
-                else:
-                    consecutive_errors[feed] = 0
-                    if res.rows:
-                        written += 1
-                        log.info("%s %d rows -> %s", feed, res.rows, res.path.name)
-            polls += 1
-            if once:
-                break
-            time.sleep(max(0.0, interval_s - (time.monotonic() - started)))
-    except Stop as exc:
-        log.info("stopping (%s)", exc)
+    # Only for the long-running loop. A --once smoke test does not need to
+    # fight the power manager, and should not leave the display pinned on.
+    with KeepAwake() if (keep_awake and not once) else contextlib.nullcontext():
+        try:
+            while True:
+                started = time.monotonic()
+                for feed in feeds:
+                    res = poll_feed(session, feed, RT_ENDPOINTS[feed], out_root)
+                    if res.error:
+                        consecutive_errors[feed] += 1
+                        # Quiet down a persistently broken feed so the log stays
+                        # readable, but never stop trying -- outages end.
+                        if consecutive_errors[feed] <= 3 or consecutive_errors[feed] % 30 == 0:
+                            log.warning(
+                                "%s failed (%dx): %s", feed, consecutive_errors[feed], res.error
+                            )
+                    else:
+                        consecutive_errors[feed] = 0
+                        if res.rows:
+                            written += 1
+                            log.info("%s %d rows -> %s", feed, res.rows, res.path.name)
+                polls += 1
+                if once:
+                    break
+                time.sleep(max(0.0, interval_s - (time.monotonic() - started)))
+        except Stop as exc:
+            log.info("stopping (%s)", exc)
 
     log.info("done: %d poll cycles, %d files written", polls, written)
     return 0
@@ -346,6 +421,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--interval", type=int, default=DEFAULT_INTERVAL_S)
     p.add_argument("--out", type=Path, default=RAW_DIR)
     p.add_argument("--once", action="store_true", help="single poll then exit (smoke test)")
+    p.add_argument(
+        "--allow-sleep", action="store_true",
+        help="do not hold a Windows power request. The default holds one, because "
+             "on a Modern Standby laptop the display timeout puts the machine into "
+             "S0 standby and Windows suspends the archiver without killing it or "
+             "logging anything. Pass this when running somewhere that must be free "
+             "to sleep, and accept the gaps.",
+    )
     p.add_argument("--verbose", "-v", action="store_true")
     args = p.parse_args(argv)
 
@@ -359,7 +442,8 @@ def main(argv: list[str] | None = None) -> int:
     if unknown:
         p.error(f"unknown feeds: {unknown}. known: {sorted(RT_ENDPOINTS)}")
 
-    return run(feeds, args.interval, args.out, once=args.once)
+    return run(feeds, args.interval, args.out, once=args.once,
+               keep_awake=not args.allow_sleep)
 
 
 if __name__ == "__main__":
