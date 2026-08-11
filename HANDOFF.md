@@ -163,11 +163,18 @@ untested.
 Cosmetic, not a bug: PowerShell renders Python's stderr logging as
 `NativeCommandError` blocks. Archiving continues underneath.
 
-Known flaky, pre-existing: `test_archive_static.py::
-test_index_never_outgrows_files_on_disk` fails when two forced snapshots land
-either side of a second boundary — the filename embeds a whole-second UTC
-timestamp, so same-second snapshots collide and cross-second ones do not.
-Passed 6/6 on re-run. Not caused by the H2 work.
+Fixed, was the known flake: `test_archive_static.py::
+test_index_never_outgrows_files_on_disk`. It failed when two forced snapshots
+landed either side of a second boundary, and it was right to. Snapshot
+filenames were built from the clock, so a forced re-store of bytes already held
+wrote a *second* copy under a fresh timestamp — a file the content-addressed
+index never listed. Whether the archive stayed consistent came down to which
+side of a second the run landed on. Storage is now addressed by content in fact
+and not only in name: a re-store rewrites the file those bytes are already in,
+located by hash on disk so it holds even if `index.json` is lost, and the
+original capture time survives rather than being restamped. Existing snapshots
+need no migration. The tests now drive a fake clock that advances on every
+reading, which is the case that used to fail.
 
 ---
 
