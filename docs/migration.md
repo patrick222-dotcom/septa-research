@@ -99,6 +99,45 @@ better still.
 
 Uninstall later with `.\scripts\install_startup_task.ps1 -Uninstall`.
 
+### 1c. Get told when it stops
+
+Both times this capture stopped, nothing looked wrong. The process was alive,
+the log had no errors, the file count climbed whenever anyone looked. What was
+missing was not an easier way to check but being told without checking.
+
+Create a check at a dead-man's-switch service (healthchecks.io free tier is
+enough) and register the watchdog with its ping URL, from an **elevated**
+PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install_watchdog_task.ps1 -PingUrl https://hc-ping.com/<uuid>
+```
+
+Every 10 minutes it runs `check_capture --quiet` and pings only when the archive
+is genuinely still growing; when it is not, it pings `/fail` for an immediate
+alert. The signal that matters most is **silence** — that covers everything
+which stops the check itself from running, including the machine sleeping, the
+battery dying, Windows rebooting, and wifi dropping. Set the grace period to
+about 30 minutes.
+
+The ping URL is a credential: anyone holding it can report this capture healthy.
+It is passed as a parameter and lives in the task definition. **Never commit it**
+— this repo is public.
+
+**Test the alert end to end before relying on it.** Disable the task, wait out
+the grace period, and confirm the alert reaches your phone. An untested alert is
+not monitoring.
+
+### 1d. Checking by hand, from another machine
+
+```powershell
+python -m scripts.check_capture --root \\OLDLAPTOP\septa\data\raw --quiet
+```
+
+Needs file sharing on the capture host and the same network. Note that an
+unreachable share and a dead archiver look identical from the far side, which is
+why this supplements the watchdog rather than replacing it.
+
 Docker is an alternative (`docker compose up -d`, `restart: unless-stopped`
 survives host reboots) but only worth it if Docker is already working on that
 machine. On an old laptop, Docker Desktop is usually more setup than the
