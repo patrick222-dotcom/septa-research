@@ -54,6 +54,24 @@ standby-timeout-ac 0` was applied — AC only. On battery Windows uses its defau
 idle timeout, and the battery drains in 3–6 hours under continuous polling.
 See §6.
 
+### Update 2026-08-10: it did not survive, and liveness was not the signal
+
+Measured over the 48.3 h since the runner started: **5.1 h captured, 10.5%
+uptime**. AM peak (6–9am) coverage was **zero minutes across all three days**;
+PM peak 20%. Largest single gap 22.9 h.
+
+The process stayed up the whole time — PID alive, CPU accumulating, writing
+parquet on demand. The laptop was on **battery**, where `standby-timeout-dc` is
+45 min and was never touched. It is a Modern Standby (S0 low power idle) machine
+with no S3, so it suspends without the process ever dying. `check_capture.py`
+cannot see this: it reads only the last 200 files, so a resumed archiver looks
+identical to one that never stopped. Continuity has to be measured from filename
+timestamps across the whole archive, not from the tail.
+
+Fix applied: mains power. `standby-timeout-ac` is already 0 and lid-close is
+already "Do nothing" on both AC and DC, so plugging in is sufficient — the DC
+`powercfg` lines in §6 are only needed if it must run unplugged.
+
 ---
 
 ## 3. Verified against real data
@@ -120,8 +138,36 @@ untested.
    the real feed**. Fixed; `load_gtfs(path, feed="bus"|"rail")` now handles
    directory, flat zip, and nested zip.
 
+3. **`run_archiver.ps1` only disabled AC sleep.** Lines 82–83 set
+   `standby-timeout-ac` and `hibernate-timeout-ac`; nothing set the DC
+   equivalents, and the machine ran on battery. Cost: 90% of two days of
+   irreplaceable pre-period capture. See §2.
+4. **H2 was overstated 3.8x by two GTFS assumptions.** `analysis/speed.py`
+   loaded `service_id` and `shape_dist_traveled` and then used neither.
+   - *Annualization.* `trips_per_day` counted weekday + Saturday + Sunday trips
+     as one day (11,913 / 8,511 / 7,004 in this feed), then multiplied by a flat
+     300 service days — annualizing weekend service as if it ran daily. Now
+     annualized per service kind (251/52/62), with calendar_dates-only service
+     at its true date count rather than 251 (a 126x error on that subset).
+   - *Rail-substitution buses.* Eight `route_type 3` routes are replacements for
+     closed rail — the NHSL shuttle, the 101/102 trolley buses, the subway OWL
+     buses, two Regional Rail shuttles. Their runtimes are set by rail
+     connections and layover, not traffic. The NHSL shuttle alone held five of
+     the top twenty slow segments. Now excluded by default.
+   - *Not* a bug, though it looked like one: `shape_dist_traveled` is in
+     **kilometres**, and implied circuity between adjacent stops is 1.004, so
+     the original haversine distances were right to within 0.4%. The module now
+     detects the unit rather than assuming, because reading km as miles is a
+     silent 1.61x on every distance.
+
 Cosmetic, not a bug: PowerShell renders Python's stderr logging as
 `NativeCommandError` blocks. Archiving continues underneath.
+
+Known flaky, pre-existing: `test_archive_static.py::
+test_index_never_outgrows_files_on_disk` fails when two forced snapshots land
+either side of a second boundary — the filename embeds a whole-second UTC
+timestamp, so same-second snapshots collide and cross-second ones do not.
+Passed 6/6 on re-run. Not caused by the H2 work.
 
 ---
 
@@ -135,7 +181,7 @@ fixed each constrained the study's answer before any data was gathered.
 | | Hypothesis | Module | State |
 |---|---|---|---|
 | H1 | Boardings cannot distinguish absent from suppressed demand | `analysis/suppression.py` | built, needs ridership data |
-| H2 | Speed is the free lever, scoped out | `analysis/speed.py` | built, **runnable now** |
+| H2 | Speed is the free lever, scoped out | `analysis/speed.py` | **run 2026-08-10: 214,917 bus-hours/yr** |
 | H3 | Transfer penalty hits off-peak, hidden by peak-hour averages | — | not built, needs r5/OTP |
 | H4 | Network calibrated to peak commutes, not shift work | — | not built, needs LODES |
 | H5 | The 2025 shock invalidated the design baseline | — | not built |
@@ -193,6 +239,40 @@ powercfg /setactive SCHEME_CURRENT
 ```
 
 Undo later: `powercfg /change standby-timeout-dc 15` and `LIDACTION 1`.
+
+### H2 result — run 2026-08-10 against `gtfs-20260809T011916Z`
+
+**214,917 annual bus-hours** recoverable, on a 12 mph target for segments ≥0.10
+mi — 10.9% of the 1.98M scheduled bus-hours on those segments. Systemwide
+trip-weighted scheduled speed is 14.4 mph.
+
+The magnitude is dominated by one judgment call, the minimum segment length,
+and the module now prints this table rather than a single number:
+
+| min segment | 10 mph | 12 mph | 14 mph |
+|---|---|---|---|
+| 0.02 mi | 186,626 | 362,203 | 550,619 |
+| 0.05 mi | 185,196 | 359,479 | 546,642 |
+| **0.10 mi** | 105,275 | **214,917** | 338,913 |
+| 0.25 mi | 11,089 | 22,206 | 37,595 |
+
+0.02 mi is the GPS-noise floor, not a treatability floor: it credits savings on
+300 ft hops whose runtime is signal cycle and dwell, where "bring it up to 12
+mph" is not an achievable intervention. 0.25 mi is too strict in the other
+direction — Philadelphia stop spacing is ~0.1 mi, so it discards Center City,
+which is where the slowness actually is. Hence 0.10 mi as the headline. **Cite
+the range, not the point estimate**; a single number here is the same
+over-claiming the project accuses the study of.
+
+Top corridors are Center City surface routes — 23, 33, 21, 42, 52 — at 3.5–5.9
+mph scheduled. That is the classic bus-lane and signal-priority case, and it
+survives the filters, which the previous top-20 (five slots taken by the NHSL
+rail shuttle) did not.
+
+**Not yet in dollars.** Needs the NTD cost per revenue hour (agency 3019). For
+scale: matching SEPTA's claimed $27–30M savings requires $126–140 per revenue
+hour. If the true NTD figure is above that, speed treatment beats the redesign's
+own number on the redesign's own terms — but fetch the figure before claiming it.
 
 ### Runnable right now
 
