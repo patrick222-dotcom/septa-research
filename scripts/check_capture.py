@@ -20,7 +20,10 @@ Usage
 
 from __future__ import annotations
 
+import re
 import sys
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -28,12 +31,106 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import NBN_PHASES, RAW_DIR  # noqa: E402
 
+# Filenames carry the UTC poll time, so continuity can be measured without
+# opening a single parquet file.
+POLL_TS_RE = re.compile(r"-(\d{8}T\d{6})Z\.parquet$")
+
+# America/New_York. Fixed offset rather than zoneinfo: the pre-period is entirely
+# within EDT, and a missing tzdata on a fresh host should not break the check
+# that tells you the host is broken.
+LOCAL = timezone(timedelta(hours=-4))
+
+# A poll is "missed" once the interval exceeds this. The runner polls every 20s,
+# so 90s is three missed polls -- beyond jitter, short of a real outage.
+GAP_THRESHOLD_S = 90
+
+# Stale for this long means the archiver is not running right now.
+STALE_S = 300
+
+AM_PEAK = range(6, 9)
+PM_PEAK = range(15, 19)
+
 # GTFS-RT OccupancyStatus enum, for readable output.
 OCCUPANCY = {
     0: "EMPTY", 1: "MANY_SEATS_AVAILABLE", 2: "FEW_SEATS_AVAILABLE",
     3: "STANDING_ROOM_ONLY", 4: "CRUSHED_STANDING_ROOM_ONLY",
     5: "FULL", 6: "NOT_ACCEPTING_PASSENGERS",
 }
+
+
+def poll_times(root: Path, feed: str) -> list[datetime]:
+    """Every poll time for a feed, from filenames. Cheap at any archive size."""
+    base = root / "rt" / feed
+    if not base.exists():
+        return []
+    out = []
+    for f in base.rglob("*.parquet"):
+        m = POLL_TS_RE.search(f.name)
+        if m:
+            out.append(datetime.strptime(m.group(1), "%Y%m%dT%H%M%S")
+                       .replace(tzinfo=timezone.utc))
+    return sorted(out)
+
+
+def report_continuity(root: Path, feed: str = "vehicle_positions") -> int:
+    """Is the capture actually continuous?
+
+    This is the question `_load` cannot answer: it reads only the most recent
+    files, so an archiver that stopped for a day and resumed looks exactly like
+    one that never stopped. That blind spot hid a 22.9 h gap for two days, on a
+    capture that cannot be recollected. Gaps are measured from filenames across
+    the whole archive.
+    """
+    ts = poll_times(root, feed)
+    print(f"=== continuity ({feed}) ===")
+    if not ts:
+        print("  no timestamped polls found")
+        return 1
+
+    now = datetime.now(timezone.utc)
+    age = (now - ts[-1]).total_seconds()
+    print(f"  first poll : {ts[0]:%Y-%m-%d %H:%M}Z")
+    print(f"  last poll  : {ts[-1]:%Y-%m-%d %H:%M}Z  ({age/60:.1f} min ago)")
+
+    deltas = [(ts[i] - ts[i - 1]).total_seconds() for i in range(1, len(ts))]
+    gaps = [(ts[i], d) for i, d in enumerate(deltas, start=1) if d > GAP_THRESHOLD_S]
+    span = (ts[-1] - ts[0]).total_seconds()
+    lost = sum(d for _, d in gaps)
+    if span > 0:
+        print(f"  span       : {span/3600:.1f} h, of which {lost/3600:.1f} h missing")
+        print(f"  UPTIME     : {1 - lost/span:.1%}  ({len(gaps)} gap(s) over {GAP_THRESHOLD_S}s)")
+    for end, d in sorted(gaps, key=lambda g: -g[1])[:5]:
+        start = end - timedelta(seconds=d)
+        print(f"    {d/3600:6.2f} h  {start.astimezone(LOCAL):%m-%d %H:%M} -> "
+              f"{end.astimezone(LOCAL):%m-%d %H:%M} local")
+
+    # Peak coverage is what the before/after design actually consumes. Uptime can
+    # look respectable while every peak is missing, which is what happened here:
+    # 10.5% uptime, and zero minutes of AM peak across three days.
+    mins: dict[tuple, float] = defaultdict(float)
+    for i in range(1, len(ts)):
+        d = (ts[i] - ts[i - 1]).total_seconds()
+        if d <= GAP_THRESHOLD_S:
+            loc = ts[i].astimezone(LOCAL)
+            mins[(loc.date(), loc.hour)] += d / 60
+    days = sorted({d for d, _ in mins})
+    if days:
+        am = sum(v for (_, h), v in mins.items() if h in AM_PEAK)
+        pm = sum(v for (_, h), v in mins.items() if h in PM_PEAK)
+        print(f"\n  peak coverage over {len(days)} local day(s):")
+        print(f"    AM peak 6-9am : {am:6.0f} of {len(days)*180:,} min  "
+              f"({am/(len(days)*180):5.0%})")
+        print(f"    PM peak 3-7pm : {pm:6.0f} of {len(days)*240:,} min  "
+              f"({pm/(len(days)*240):5.0%})")
+
+    if age > STALE_S:
+        print(f"\n  STALE: nothing captured for {age/60:.0f} min. The archiver is not")
+        print("  running, or the host slept. On a laptop check mains power first:")
+        print("  Modern Standby suspends the machine without killing the process,")
+        print("  so a live PID proves nothing.")
+        return 1
+    print("\n  Capture is live.")
+    return 0
 
 
 def _load(feed: str, root: Path) -> pd.DataFrame:
@@ -52,6 +149,10 @@ def main() -> int:
     total_bytes = sum(f.stat().st_size for f in root.rglob("*.parquet"))
     n_files = len(list(root.rglob("*.parquet")))
     print(f"{n_files:,} parquet files, {total_bytes/1e6:.1f} MB on disk\n")
+
+    # First, because a stale archiver makes everything below it stale too.
+    stale = report_continuity(root)
+    print()
 
     vp = _load("vehicle_positions", root)
     if vp.empty:
@@ -107,7 +208,9 @@ def main() -> int:
         print(f"  raw MB per day    : {total_bytes/max(n_files,1)*3*60*18/1e6:,.0f}")
         print("  Run `python -m ingest.compact --dry-run` after a full day for the")
         print("  compacted figure, which is what actually lands on disk long term.")
-    return 0
+    # Non-zero when the capture is stale, so this can be scheduled as a watchdog
+    # rather than only ever read by a human who remembered to look.
+    return stale
 
 
 if __name__ == "__main__":

@@ -78,18 +78,36 @@ if ($Verify) {
 # powercfg rather than SetThreadExecutionState: no Add-Type, no P/Invoke, and
 # it survives this window closing. Note this does NOT override the lid-close
 # action, which is a separate power policy on Windows.
-Say "Disabling idle sleep on AC power..."
+#
+# AC *and* DC. An earlier version set only the AC timeouts, the laptop ran on
+# battery, and the DC default of 45 min idle cost 90% of two days of capture
+# that cannot be recollected. On a Modern Standby (S0) machine the process stays
+# alive across the suspend, so nothing looks wrong from the outside.
+Say "Disabling idle sleep on AC and battery..."
 & powercfg /change standby-timeout-ac 0 2>&1 | Out-Null
 & powercfg /change hibernate-timeout-ac 0 2>&1 | Out-Null
+& powercfg /change standby-timeout-dc 0 2>&1 | Out-Null
+& powercfg /change hibernate-timeout-dc 0 2>&1 | Out-Null
 if ($LASTEXITCODE -eq 0) {
-    Say "Idle sleep disabled while on AC power."
+    Say "Idle sleep disabled on both AC and battery."
 } else {
     Say "Could not change power settings automatically."
     Say "Set Settings, System, Power, Screen and sleep to Never before leaving it."
 }
 Say "IMPORTANT: closing a laptop lid still sleeps the machine. That is a separate"
-Say "           setting. Choose 'Do nothing' for lid-close while plugged in, or"
-Say "           leave the lid open. Stay on AC power."
+Say "           setting. Choose 'Do nothing' for lid-close, or leave the lid open."
+
+# Report the power source, because on battery this is a countdown regardless of
+# the timeouts above: continuous polling drains a laptop in 3-6 hours.
+$batt = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+if ($batt -and $batt.BatteryStatus -eq 1) {
+    Say ""
+    Say "WARNING: running on BATTERY ($($batt.EstimatedChargeRemaining)% remaining)."
+    Say "         Sleep is now disabled, so the machine will run until the battery"
+    Say "         dies rather than suspending. PLUG IN before leaving this."
+} elseif ($batt) {
+    Say "On AC power ($($batt.EstimatedChargeRemaining)%)."
+}
 
 # --- 3. daily maintenance --------------------------------------------------
 $stampFile = ".last_maintenance"

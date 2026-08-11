@@ -223,10 +223,20 @@ Options, best first:
 2. **A $5 VPS.** Same three commands.
 3. **Current laptop, plugged in**, lid-close set to "Do nothing".
 
-Migration is a directory copy of `data/`, and **overlapping captures merge
-cleanly** — dedup keys on `(vehicle_id, vehicle_ts)`, the bus's own report, not
-the poll. Verified: 24 raw rows from two overlapping hosts compact to the 12
-real observations. So run both across a handover and lose nothing.
+**Overlapping captures merge cleanly** — dedup keys on `(vehicle_id,
+vehicle_ts)`, the bus's own report, not the poll. Re-verified 2026-08-10 against
+the *real* archive, not just the synthetic fixture: 19,910 raw rows from two
+overlapping hosts collapse to the same 6,750 observations one host produces, and
+the same holds for trip_updates (168,562) and service_alerts (522). So run both
+across a handover and lose nothing.
+
+**But migration is not a plain copy of `data/`.** Compaction drops `fetched_at`,
+so compacted files can never be deduped against each other — compacting on both
+machines and merging the outputs duplicates every row exactly, silently. The
+runner compacts daily, so this is the default path if both hosts run over a day.
+Copy the raw `dt=*/` files only, then recompact on the merged host. Full
+procedure, including the filename collision on compacted day files, is in
+[`docs/migration.md`](migration.md).
 
 Unplugged-tonight settings (accepting battery death in a few hours):
 
