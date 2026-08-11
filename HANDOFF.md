@@ -81,10 +81,14 @@ These were unknown or unverified until the user ran things on real hardware.
 - **All GTFS-RT endpoints are correct.** First live poll returned 560
   vehicle_positions, 20,860 trip_updates, 381 service_alerts. Every URL in
   `config.py` had been written from documentation and never tested.
-- **`occupancy_status` is populated on 59% of rows.** This is the strong version
-  of H8 — crowding is directly measurable before and after the change rather
-  than inferred. At 14:31 on a weekday, 10 of 329 populated rows were
-  STANDING_ROOM_ONLY or worse.
+- **`occupancy_status` is populated on 59% of rows** — but the missing 41% is
+  not random, and the strong version of H8 has to be scoped accordingly. See
+  [`docs/occupancy-coverage.md`](docs/occupancy-coverage.md): reporting is
+  all-or-nothing per vehicle (no bus reports intermittently), so it is APC
+  equipment following vehicle assignment. 44 of 130 routes observed in an AM
+  peak carried no occupancy at all, including Phase-1 routes 62 and 106.
+  Crowding is directly measurable before and after the change **on the routes
+  that are instrumented**, and inferred everywhere else.
 - **All seven Phase-1 routes exist in the current schedule**, so the 2025 budget
   cuts were reversed and a pre-period exists for all of them.
 - **Volume is ~185 MB/day raw**, well under the 590 MB simulated estimate (554
@@ -194,7 +198,7 @@ fixed each constrained the study's answer before any data was gathered.
 | H5 | The 2025 shock invalidated the design baseline | — | not built |
 | H6 | Transit uncompetitive with driving for needed trips | `analysis/unmet_demand.py` | built, needs block-group data |
 | H7 | **81% of NBN eliminations were already cut in 2025** | `analysis/recovery.py` | overlap proven, recovery test needs ridership |
-| H8 | Receiving routes cannot absorb displaced riders; crowding *lowers* boardings | `analysis/absorption.py` | built, occupancy confirmed available |
+| H8 | Receiving routes cannot absorb displaced riders; crowding *lowers* boardings | `analysis/absorption.py`, `analysis/occupancy.py` | **SEPTA names route 9 as the alternative for 35 and 62; first rider count on it is a standing load** |
 
 **H7 and H8 are the strongest**, and both came from the user's route-level
 knowledge rather than from the data. The H7 overlap runs with no data at all:
@@ -291,6 +295,34 @@ scale: matching SEPTA's claimed $27–30M savings requires $126–140 per revenu
 hour. If the true NTD figure is above that, speed treatment beats the redesign's
 own number on the redesign's own terms — but fetch the figure before claiming it.
 
+### H8 — first field observation, 2026-08-11
+
+A rider counted every seat taken and 12 standing on route 9 southbound out of
+Ridge Av & Domino Ln at 07:45. That resolves to weekday trip `815913`, stop 10
+of 56, with 55 minutes still to run. SEPTA's Phase 1 page names route 9 as the
+rider alternative for **both** discontinued routes 35 and 62, so this is a
+count taken on the receiving route, at the stop in question, 12 days before the
+change. Written up in [`observations/README.md`](observations/README.md).
+
+Two things came out of checking it, both of which change how H8 has to be run:
+
+1. **The feed published no occupancy for that trip.** Vehicle 3422 reported
+   nothing all morning while the other seven route 9 vehicles reported normally
+   and none of them showed crowding. Taken at face value the data says route 9
+   had no crowded AM trip that day. The general measurement is in
+   `analysis/occupancy.py` and `docs/occupancy-coverage.md`.
+2. **`peak_supply()` overstated capacity 5.1x.** It pooled weekday, Saturday and
+   Sunday timetables and both directions across the whole route length. Route 9
+   read as 36 trips and 990 seats per peak hour; past its busiest stop, weekday
+   southbound, it is 7 trips and 192 seats. The error ran one way — toward
+   concluding a receiving route has room. Fixed; capacity is now measured at the
+   max load point in the peak direction on one service kind.
+
+**The open question is persistence.** If vehicle 3422 works that block most
+days, the 07:45 Domino departure is *systematically* unmeasured, which is a much
+stronger claim than one dark morning. It needs several days of archive keyed on
+`(trip_id, vehicle_id)` — the laptop archive can answer it and nothing else can.
+
 ### Runnable right now
 
 ```powershell
@@ -299,6 +331,10 @@ python -m analysis.speed --gtfs (Get-ChildItem data\raw\gtfs_static\*.zip | Sele
 
 # H7 overlap — needs no data at all
 python -m analysis.recovery
+
+# H8 — how much of the fleet the occupancy field actually covers
+python -m scripts.capture_peak --out data\derived\peak.csv --until 09:45
+python -m analysis.occupancy --capture data\derived\peak.csv --route 9
 
 # Network structure
 python -m analysis.graph --gtfs (Get-ChildItem data\raw\gtfs_static\*.zip | Select -Last 1).FullName
@@ -361,7 +397,10 @@ analysis/speed.py          H2 + NTD dollar conversion
 analysis/suppression.py    H1
 analysis/unmet_demand.py   H6
 analysis/recovery.py       H7
-analysis/absorption.py     H8
+analysis/absorption.py     H8 capacity from the schedule
+analysis/occupancy.py      H8 crowding measured, and what the feed cannot see
+scripts/capture_peak.py    one-corridor, one-window capture (narrow archiver)
+observations/              rider field notes, checked against the feed
 analysis/graph.py          node/edge export, betweenness
 scripts/run_archiver.ps1   Windows runner (verify, sleep, restart, daily maint)
 scripts/run_archiver.sh    macOS/Linux equivalent
@@ -372,7 +411,7 @@ SOURCES.md                 data inventory with blunt verdicts
 COUNCIL.md                 background automation architecture
 ```
 
-122 tests, all synthetic-data based. `python -m pytest tests/ -q`.
+148 tests, all synthetic-data based. `python -m pytest tests/ -q`.
 
 `data/` is gitignored. `git pull` will not touch the archive; `git clean -xfd`
 would delete it.

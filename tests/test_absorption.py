@@ -76,15 +76,21 @@ def test_no_candidates_returns_empty_frame():
 # ------------------------------------------------------------- capacity
 
 
-def _seg(trips_per_route: dict[str, int]) -> pd.DataFrame:
+def _seg(trips_per_route: dict[str, int], stops: tuple[str, ...] = ("A", "B"),
+         direction: str = "0", service_kind: str = "weekday") -> pd.DataFrame:
+    """Every trip runs the whole way, so each stop sees the same count."""
     rows = []
     for route, n in trips_per_route.items():
         for t in range(n):
-            rows.append({"route_short_name": route, "trip_id": f"{route}-{t}",
-                         "hour": 8, "from_stop_id": "A", "to_stop_id": "B"})
+            trip_id = f"{route}-{service_kind}-{direction}-{t}"
+            for stop in stops:
+                rows.append({"route_short_name": route, "trip_id": trip_id,
+                             "hour": 8, "from_stop_id": stop, "to_stop_id": "END",
+                             "direction_id": direction, "service_kind": service_kind})
     # A trip outside the peak window that must not be counted.
-    rows.append({"route_short_name": "PARA", "trip_id": "PARA-night",
-                 "hour": 23, "from_stop_id": "A", "to_stop_id": "B"})
+    rows.append({"route_short_name": "PARA", "trip_id": "PARA-night", "hour": 23,
+                 "from_stop_id": "A", "to_stop_id": "END",
+                 "direction_id": direction, "service_kind": service_kind})
     return pd.DataFrame(rows)
 
 
@@ -97,6 +103,53 @@ def test_peak_supply_counts_only_peak_trips():
 
 def test_peak_supply_empty_window():
     assert peak_supply(_seg({"PARA": 5}), peak=(3, 4)).empty
+
+
+def test_weekend_timetables_do_not_add_to_weekday_capacity():
+    """The feed carries all three timetables at once. Buses that never run on
+    the same day must not be summed into one day's capacity."""
+    weekday = _seg({"PARA": 20}, service_kind="weekday")
+    weekend = pd.concat([weekday,
+                         _seg({"PARA": 12}, service_kind="saturday"),
+                         _seg({"PARA": 8}, service_kind="sunday")], ignore_index=True)
+    only = peak_supply(weekday, capacity=50).set_index("route")
+    both = peak_supply(weekend, capacity=50).set_index("route")
+    assert both.loc["PARA", "peak_trips"] == only.loc["PARA", "peak_trips"] == 20
+    # Pooling on purpose is allowed, and is visibly a different number.
+    pooled = peak_supply(weekend, capacity=50, service_kind=None).set_index("route")
+    assert pooled.loc["PARA", "peak_trips"] == 40
+
+
+def test_capacity_is_directional():
+    """A rider is left behind in one direction. The other direction's buses are
+    not capacity that rider can use."""
+    both = pd.concat([_seg({"PARA": 20}, direction="0"),
+                      _seg({"PARA": 18}, direction="1")], ignore_index=True)
+    s = peak_supply(both, capacity=50).set_index("route")
+    assert s.loc["PARA", "peak_trips"] == 20          # not 38
+    assert s.loc["PARA", "peak_direction"] == "0"     # the busier one
+
+
+def test_capacity_is_measured_at_the_max_load_point():
+    """Short-turns serve part of the line. Counting them route-wide credits the
+    outer end with service that never reaches it."""
+    full = _seg({"PARA": 6}, stops=("OUTER", "MID", "INNER"))
+    short = _seg({"SHORT": 10}, stops=("MID", "INNER"))
+    short["route_short_name"] = "PARA"
+    short["trip_id"] = "PARA-short-" + short["trip_id"]
+    s = peak_supply(pd.concat([full, short], ignore_index=True),
+                    capacity=50).set_index("route")
+    # 16 trips exist on the route; only the inner segment ever sees all 16.
+    assert s.loc["PARA", "peak_trips"] == 16
+    assert s.loc["PARA", "max_load_stop"] in {"MID", "INNER"}
+
+
+def test_missing_service_kind_column_warns_rather_than_silently_pooling(caplog):
+    seg = _seg({"PARA": 4}).drop(columns=["service_kind"])
+    with caplog.at_level("WARNING"):
+        s = peak_supply(seg, capacity=50).set_index("route")
+    assert s.loc["PARA", "peak_trips"] == 4
+    assert "service_kind" in caplog.text
 
 
 # ----------------------------------------------------------- absorption

@@ -1,0 +1,2 @@
+date,time_local,route,direction,stop_name,stop_id,trip_id,vehicle_id,observation,seated_full,standees,observer,feed_occupancy,notes
+2026-08-11,07:45,9,southbound,Ridge Av & Domino Ln - FS,907,815913,3422,standing load,yes,12,rider,none reported,"Boarded at the scheduled 07:45:48 departure; stop 10 of 56, 55 min still to run to 4th-Walnut. Vehicle 3422 published no occupancy_status on any report."
