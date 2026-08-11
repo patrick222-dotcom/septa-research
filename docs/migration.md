@@ -70,6 +70,35 @@ too, and step 3 is the correct way to bring the archive over.
 Still plug it in: with sleep disabled, a machine on battery runs flat rather
 than suspending.
 
+### 1b. Make it survive reboots
+
+A foreground PowerShell window does not survive a restart, and **Windows restarts
+itself for updates**. A machine that has been switched off for months pulls down
+a large update backlog and reboots, sometimes more than once, usually overnight
+— exactly the window this project cannot re-collect. After that restart the
+archiver is gone and nothing announces it.
+
+From an **elevated** PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install_startup_task.ps1
+Start-ScheduledTask -TaskName SeptaArchiver
+```
+
+This registers the archiver to run at boot as SYSTEM, so it starts before anyone
+signs in. It also overrides three Task Scheduler defaults that would each
+silently defeat it on a laptop: `DisallowStartIfOnBatteries`,
+`StopIfGoingOnBatteries`, and the 3-day `ExecutionTimeLimit`. The first two are
+the same class of mistake as the AC-only sleep timeout that already cost this
+project two days.
+
+Worth doing on the same trip: **pause Windows Update** through 2026-08-23 in
+Settings → Windows Update. The startup task means a reboot costs minutes rather
+than the rest of the run, but not rebooting at all during the pre-period is
+better still.
+
+Uninstall later with `.\scripts\install_startup_task.ps1 -Uninstall`.
+
 Docker is an alternative (`docker compose up -d`, `restart: unless-stopped`
 survives host reboots) but only worth it if Docker is already working on that
 machine. On an old laptop, Docker Desktop is usually more setup than the
