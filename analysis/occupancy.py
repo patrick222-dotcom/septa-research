@@ -98,6 +98,21 @@ def load_occupancy(path: Path) -> pd.DataFrame:
         if col not in df.columns:
             raise ValueError(f"{path} has no {col} column")
 
+    # ingest/archive_rt.py stores the raw protobuf enum; scripts/capture_peak.py
+    # stores the name. Both have to land on the name, or the archive -- the only
+    # copy that spans the cutover -- reads as entirely unknown.
+    col = df["occupancy_status"]
+    if pd.api.types.is_numeric_dtype(col) or col.dropna().map(
+            lambda v: isinstance(v, (int, float))).all():
+        codes = pd.to_numeric(col, errors="coerce")
+        df["occupancy_status"] = codes.map(
+            {i: name for i, name in enumerate(OCCUPANCY_ORDER)}).astype("string")
+        unmapped = codes.notna() & df["occupancy_status"].isna()
+        if unmapped.any():
+            # 7 is NO_DATA_AVAILABLE and 8 NOT_BOARDABLE; neither is a load.
+            log.info("%d reports carried an unranked occupancy code (%s), read as "
+                     "missing", int(unmapped.sum()),
+                     ", ".join(str(int(c)) for c in sorted(codes[unmapped].unique())))
     df["occupancy_status"] = (df["occupancy_status"].astype("string").str.strip()
                               .replace({"": pd.NA, "NO_DATA_AVAILABLE": pd.NA}))
     df["route_id"] = df["route_id"].astype("string").str.strip()

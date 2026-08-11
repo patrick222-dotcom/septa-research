@@ -123,7 +123,7 @@ a few MB per version buys independence.
 | H5 | The 2025 shock invalidated the design baseline | ridership 2019 vs 2023 vs 2025 | not built |
 | H6 | Transit is uncompetitive with driving for the trips people most need | gravity OD + GTFS + car times | `analysis/unmet_demand.py` |
 | H7 | The routes called low-ridership were eliminated for months first, so the evidence is circular | 2025 cut list + stop ridership | `analysis/recovery.py` |
-| H8 | Receiving routes cannot absorb displaced riders at peak, and crowding suppresses the metric that would show it | GTFS + stop ridership + RT occupancy | `analysis/absorption.py` |
+| H8 | Receiving routes cannot absorb displaced riders at peak, and crowding suppresses the metric that would show it | GTFS + stop ridership + RT occupancy | `analysis/absorption.py`, `analysis/occupancy.py` |
 
 **H2 is the one to lead with.** It produces a single number — annual bus-hours
 recoverable from speed treatment — that sits directly next to the redesign's
@@ -170,15 +170,18 @@ analysis/suppression.py    H1: latent-demand index
 analysis/graph.py          node/edge export + structural centrality
 analysis/recovery.py       H7: 2025-cut vs NBN overlap + recovery test
 analysis/absorption.py     H8: receiving-route capacity and crowding risk
+analysis/occupancy.py      H8: crowding measured, and what the feed cannot see
 analysis/unmet_demand.py   H6: transit-vs-car competitiveness surface
-tests/                     synthetic-data validation, 131 tests
+tests/                     synthetic-data validation, 148 tests
+scripts/capture_peak.py    one-corridor, one-window RT capture
 scripts/watch_sources.py   deterministic source change detection (no LLM)
+observations/              rider field notes, checked against the feed
 SOURCES.md                 dataset inventory with URLs and gotchas
 COUNCIL.md                 background automation architecture
 ```
 
 ```bash
-python -m pytest tests/ -q                        # 131 passed
+python -m pytest tests/ -q                        # 148 passed
 python -m analysis.speed --gtfs data/raw/gtfs_static --target-mph 12
 ```
 
@@ -188,10 +191,14 @@ verifiable without waiting on downloads. One of them
 methodological claim of H1 as an assertion: fit the demand model on all stops
 instead of well-served ones and the signal measurably degrades.
 
-**Nothing here has been run against real SEPTA data yet.** It was developed in
-a sandbox with no network access to septa.org, so every endpoint URL in
-`config.py` is from documentation, not from a successful request. Expect to fix
-at least one URL on first run.
+The feed endpoints in `config.py` were written from documentation and have since
+been confirmed live: all three GTFS-RT feeds and the static zip return real data.
+H2, H8 and the occupancy coverage measurement have been run against the real
+feed; H1, H6 and the H7 recovery test have not, because they need ridership and
+census files that still have to be fetched. `HANDOFF.md` says which is which.
+Be suspicious of anything here that has only ever seen synthetic data — running
+against the real feed has cost this project four bugs so far, one of them a 5x
+error in the H8 capacity numbers.
 
 ## Honest limitations
 

@@ -63,6 +63,22 @@ def test_unknown_status_is_treated_as_missing_and_warned(tmp_path, caplog):
     assert df["occupancy_rank"].notna().sum() == 1
 
 
+def test_archive_enum_codes_decode_to_the_same_names(tmp_path):
+    """The archiver stores the raw protobuf enum and the capture script stores
+    the name. The archive is the only copy that spans the cutover, so reading it
+    as a column of meaningless integers would lose the whole before period."""
+    path = tmp_path / "archive.csv"
+    pd.DataFrame({
+        "route_id": ["9"] * 4, "trip_id": ["t"] * 4, "vehicle_id": ["v"] * 4,
+        # EMPTY, STANDING_ROOM_ONLY, NO_DATA_AVAILABLE, absent
+        "occupancy_status": [0, 3, 7, None],
+    }).to_csv(path, index=False)
+    df = load_occupancy(path)
+    assert df["occupancy_status"].tolist()[:2] == ["EMPTY", "STANDING_ROOM_ONLY"]
+    assert df["reports_occupancy"].tolist() == [True, True, False, False]
+    assert trip_crowding(df).iloc[0]["worst_occupancy"] == "STANDING_ROOM_ONLY"
+
+
 def test_missing_column_is_an_error_not_an_empty_result(tmp_path):
     path = tmp_path / "bad.csv"
     pd.DataFrame({"route_id": ["9"], "trip_id": ["t"], "vehicle_id": ["v"]}).to_csv(
