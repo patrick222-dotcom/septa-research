@@ -30,7 +30,8 @@ WHAT THIS COMPUTES
 1. **Receiving routes** — for each eliminated route, which routes serve stops
    within walking distance, weighted by how much of the eliminated route they
    parallel. Geometry only; it does not assume SEPTA's stated diversion paths.
-2. **Peak line capacity** — trips per peak hour x assumed vehicle capacity.
+2. **Peak line capacity** — trips per peak hour past the route's busiest stop,
+   in its peak direction, on one service kind, x assumed vehicle capacity.
 3. **Headroom** — capacity minus current peak load.
 4. **Absorption risk** — displaced riders against headroom.
 
@@ -128,19 +129,59 @@ def find_receiving_routes(
 
 
 def peak_supply(seg: pd.DataFrame, capacity: int = DEFAULT_CAPACITY,
-                peak: tuple[int, int] = PEAK_HOURS) -> pd.DataFrame:
-    """Trips per peak hour and implied seat-capacity, per route."""
+                peak: tuple[int, int] = PEAK_HOURS,
+                service_kind: str | None = "weekday") -> pd.DataFrame:
+    """Line capacity at the peak point: trips/hour past the busiest stop.
+
+    Capacity is a property of a *point on a line in one direction*, not of a
+    route. Counting every trip a route runs answers "how much service exists
+    somewhere on this route", which is not the question — a rider is left at the
+    curb at one stop, in one direction, and what matters there is how many buses
+    pass that stop.
+
+    Two poolings have to be undone to get that number, and both inflate it:
+
+    - **Service kinds.** A GTFS feed carries the weekday, Saturday and Sunday
+      timetables side by side. Counting 7-9am trips across all three counts
+      buses that never run on the same day. Defaults to weekday; pass
+      ``service_kind=None`` to pool deliberately.
+    - **Directions and stops.** Peak load is directional and concentrated: the
+      inbound bus fills approaching the city and empties after. Counting both
+      directions over the whole route length roughly doubles it again, and
+      counting short-turns as if they served the whole line adds more.
+
+    On SEPTA's feed the two together overstate route 9's AM capacity 5x (36
+    trips route-wide versus 7 past its busiest stop, weekday southbound). The
+    error runs one way — toward concluding a receiving route has room.
+    """
     p = seg[(seg["hour"] >= peak[0]) & (seg["hour"] < peak[1])]
+    cols = ["route", "peak_trips", "trips_per_hour", "peak_capacity",
+            "peak_direction", "max_load_stop"]
+    if service_kind is not None and "service_kind" in p.columns:
+        p = p[p["service_kind"] == service_kind]
+    elif service_kind is not None:
+        log.warning("no service_kind column: weekday/Saturday/Sunday trips are "
+                    "pooled, which overstates capacity")
     if p.empty:
-        return pd.DataFrame(columns=["route", "peak_trips", "trips_per_hour",
-                                     "peak_capacity"])
-    trips = p.groupby("route_short_name")["trip_id"].nunique().rename("peak_trips")
-    out = trips.reset_index().rename(columns={"route_short_name": "route"})
-    out["route"] = out["route"].map(normalize_route)
+        return pd.DataFrame(columns=cols)
+
+    p = p.copy()
+    p["route"] = p["route_short_name"].map(normalize_route)
+    # A frame without directions is one direction, not zero.
+    p["_dir"] = p["direction_id"].astype(str) if "direction_id" in p.columns else "0"
+
+    # Trips passing each (route, direction, stop); the max over stops is the
+    # peak load point -- the place where the line is actually full.
+    by_stop = (p.groupby(["route", "_dir", "from_stop_id"])["trip_id"]
+                .nunique().rename("peak_trips").reset_index())
+    idx = by_stop.groupby("route")["peak_trips"].idxmax()
+    out = by_stop.loc[idx].rename(
+        columns={"_dir": "peak_direction", "from_stop_id": "max_load_stop"})
+
     hours = max(peak[1] - peak[0], 1)
     out["trips_per_hour"] = out["peak_trips"] / hours
     out["peak_capacity"] = out["trips_per_hour"] * capacity
-    return out
+    return out[cols].reset_index(drop=True)
 
 
 def absorption_risk(
@@ -188,6 +229,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bus-capacity", type=int, default=DEFAULT_CAPACITY)
     p.add_argument("--walk-mi", type=float, default=WALK_MI)
     p.add_argument("--peak", default="7-9", help="peak window, e.g. 7-9 or 16-18")
+    p.add_argument("--service-kind", default="weekday",
+                   choices=["weekday", "saturday", "sunday", "all"],
+                   help="which timetable to count; 'all' pools them and overstates capacity")
     p.add_argument("--top", type=int, default=20)
     p.add_argument("--out", type=Path, default=DERIVED_DIR / "absorption.parquet")
     args = p.parse_args(argv)
@@ -201,7 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     log.info("phase %s eliminates: %s", args.phase, ", ".join(eliminated))
 
     receiving = find_receiving_routes(rstops, eliminated, args.walk_mi)
-    supply = peak_supply(seg, args.bus_capacity, (lo, hi))
+    kind = None if args.service_kind == "all" else args.service_kind
+    supply = peak_supply(seg, args.bus_capacity, (lo, hi), kind)
 
     load = displaced = None
     if args.ridership:
@@ -219,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\n=== receiving routes for phase {args.phase} "
           f"(within {args.walk_mi} mi, peak {lo}-{hi}) ===")
     cols = ["eliminated_route", "receiving_route", "coverage",
-            "trips_per_hour", "peak_capacity"]
+            "peak_direction", "max_load_stop", "trips_per_hour", "peak_capacity"]
     if load is not None:
         cols += ["current_peak_load", "headroom", "displaced_share",
                  "absorption_ratio", "at_risk"]
