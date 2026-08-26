@@ -2,9 +2,11 @@
 
 Everything needed for H1–H5 is public. Ranked by value-to-effort.
 
-> URLs verified against documentation as of 2026-08, **not** against live
-> requests — the development sandbox had no network route to septa.org. Treat
-> each as a starting point.
+> Most URLs here were verified against documentation as of 2026-08, **not**
+> against live requests — the development sandbox had no network route to
+> septa.org. Treat those as a starting point. The exception is §10, added
+> 2026-08-26: every URL in it was fetched live, and the four-w gotcha noted
+> there was found that way.
 
 ---
 
@@ -230,13 +232,53 @@ File #1 first. It is one email and it either proves the thesis or refutes it.
   precisely the disaggregation the published equity analysis skipped.
 
 ### 9. The study's own documents
-- <https://www.septa.org/initiatives/bus/> — plan, maps, technical appendices.
+- <https://wwww.septa.org/initiatives/bus/> — plan, maps, technical appendices.
 - SEPTA board minutes and the FY26 budget documents.
 - Nelson\Nygaard's write-up: <https://www.nelsonnygaard.com/ideas/septa-bus-revolution>
 - TransitCenter's 2024 equity analysis — **read this one closely and early**. It
   is the most serious independent work on the plan, it partly contradicts the
   intuition driving this project, and any argument you make has to survive it.
   Find out what departure times and metrics it used; H3 lives in that gap.
+
+### 10. Phase 1 as implemented — SEPTA's own record of the change
+
+Retrieved 2026-08-26; snapshotted in `data/phase1_changes.json`, with the
+implications in `docs/phase1-cutover.md`. These are the primary documents for
+the before/after design and they say more than the elimination list does.
+
+- <https://wwww.septa.org/news/bus-metro-schedules/> — the schedule change post.
+  Carries a schedule PDF per route, grouped by effective date: 92 routes on
+  Aug 23, 61 on Aug 24. An authoritative post-cutover roster, and a free check
+  on the GTFS feed.
+- <https://wwww.septa.org/initiatives/bus/phase-one/> — the route-by-route
+  change table: 26 routes, with SEPTA's stated alternative for each
+  elimination. That table turns `analysis/absorption.py` from an inference into
+  a comparison against a claim SEPTA made in writing.
+- Annual Service Plan FY27 (PDF) — the document that authorised Phase 1:
+  <https://wwww.septa.org/wp-content/uploads/page/communication/SEPTA-FY27_ASPBook_Aug2026.pdf>
+- Phase 1 Route Change Guide (PDF):
+  <https://wwww.septa.org/wp-content/uploads/page/communication/2026-08-03-Phase-1-Report-Book.pdf>
+- <https://wwww.septa.org/news/m-shuttle-busing/> — the M is a substitute bus
+  from 2026-08-01 to 2026-12-19, with a third outage in early 2027. Not
+  optional reading: it is the confound that spans the entire natural
+  experiment.
+
+> **The four-w gotcha, and it is load-bearing.** `www.septa.org` is an Angular
+> shell that returns the same 9,865 bytes with the same `ETag` for *every*
+> path — homepage, plan page, news post, all identical. Anything that fetches
+> or hashes a `www.septa.org` URL is reading the SPA shell, not the page.
+> Content is served by the WordPress origin at `wwww.septa.org` (four w's;
+> SEPTA's own `septaWPUrl`), and `wwww.septa.org/wp-json/wp/v2/posts` is a
+> public read-only API — `?slug=<slug>&_fields=id,modified_gmt` is the cheapest
+> reliable change signal on the site. The `pages` endpoint requires auth; posts
+> do not. Note that Cloudflare re-randomises email-obfuscation tokens on every
+> response, so raw HTML hashes churn unless you strip them (see
+> `Source.strip` in `scripts/watch_sources.py`).
+>
+> This had already cost something: `watch_sources` watched
+> `https://www.septa.org/initiatives/bus/` for "the plan itself changed," and
+> could only ever have fired on a front-end redeploy. Phase 1 was announced,
+> approved and implemented without it noticing. Fixed 2026-08-26.
 
 ---
 

@@ -15,7 +15,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.watch_sources import Source, check, load_state, main, render  # noqa: E402
+from scripts.watch_sources import (  # noqa: E402
+    CF_EMAIL_TOKENS,
+    Source,
+    _fingerprint_http,
+    check,
+    load_state,
+    main,
+    render,
+)
 
 S1 = Source("alpha", "https://example.com/a", "http", "why alpha matters")
 S2 = Source("beta", "https://example.com/b", "http", "why beta matters")
@@ -26,7 +34,7 @@ def fp(monkeypatch):
     """Control fingerprints per source key.
 
     Also swaps SOURCES for the test pair, since main() reads the module-level
-    list -- otherwise these assertions would run against the six real sources.
+    list -- otherwise these assertions would run against the real source list.
     """
     table: dict[str, tuple[str, str]] = {}
 
@@ -131,3 +139,73 @@ def test_unreachable_feed_is_surfaced_prominently(fp):
     fp["alpha"] = ("http:404", "HTTP 404")
     body = render(check([S1], {"alpha": {"fingerprint": "sha256:old"}}), "github")
     assert "Unreachable" in body and "archiver" in body
+
+
+# --- body normalisation ----------------------------------------------------
+#
+# A page that re-randomises a token on every response reports a change every
+# run, which trains you to ignore the alert as surely as a source that never
+# fires. septa.org's WordPress pages do this: Cloudflare rewrites mailto links
+# with a fresh key each time.
+
+class _FakeRaw:
+    def __init__(self, body: bytes):
+        self._body = body
+
+    def read(self, n, decode_content=True):  # noqa: ARG002
+        return self._body[:n]
+
+
+class _FakeResponse:
+    def __init__(self, body: bytes, headers: dict | None = None):
+        self.status_code = 200
+        self.headers = headers or {}
+        self.raw = _FakeRaw(body)
+
+
+def _serve(monkeypatch, body: bytes, headers: dict | None = None):
+    monkeypatch.setattr(
+        "scripts.watch_sources.requests.get",
+        lambda *a, **k: _FakeResponse(body, headers),
+    )
+
+
+PAGE = b'<p>mail <a href="/cdn-cgi/l/email-protection#%s"><span data-cfemail="%s">x</span></a></p>'
+
+
+def test_rotating_token_would_report_a_change_every_run(monkeypatch):
+    """Without stripping, the same page hashes differently each fetch."""
+    _serve(monkeypatch, PAGE % (b"aabb", b"aabb"))
+    first, _ = _fingerprint_http("https://example.com/p")
+    _serve(monkeypatch, PAGE % (b"ccdd", b"ccdd"))
+    second, _ = _fingerprint_http("https://example.com/p")
+    assert first != second
+
+
+def test_stripping_the_token_makes_the_hash_stable(monkeypatch):
+    _serve(monkeypatch, PAGE % (b"aabb", b"aabb"))
+    first, _ = _fingerprint_http("https://example.com/p", CF_EMAIL_TOKENS)
+    _serve(monkeypatch, PAGE % (b"ccdd", b"ccdd"))
+    second, _ = _fingerprint_http("https://example.com/p", CF_EMAIL_TOKENS)
+    assert first == second == "sha256:" + first.split(":")[1]
+
+
+def test_stripping_still_sees_a_real_edit(monkeypatch):
+    """Normalisation must not be so aggressive that it hides content changes."""
+    _serve(monkeypatch, PAGE % (b"aabb", b"aabb"))
+    before, _ = _fingerprint_http("https://example.com/p", CF_EMAIL_TOKENS)
+    _serve(monkeypatch, (PAGE % (b"ccdd", b"ccdd")) + b"<p>Phase 2 dates announced</p>")
+    after, _ = _fingerprint_http("https://example.com/p", CF_EMAIL_TOKENS)
+    assert before != after
+
+
+def test_strip_forces_a_body_hash_over_the_etag(monkeypatch):
+    """An SPA host serves one ETag for every path -- www.septa.org returns the
+    same one for the homepage and for the bus plan. Where we distrust the bytes
+    enough to normalise them, the header is not a substitute."""
+    _serve(monkeypatch, PAGE % (b"aabb", b"aabb"), {"ETag": '"same-for-every-url"'})
+    fp, note = _fingerprint_http("https://example.com/p", CF_EMAIL_TOKENS)
+    assert fp.startswith("sha256:") and "hashed" in note
+
+    plain, _ = _fingerprint_http("https://example.com/p")
+    assert plain == 'etag:"same-for-every-url"'
