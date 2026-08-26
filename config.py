@@ -88,3 +88,34 @@ NBN_PHASES = {
     "2027-02": ["1", "30", "92", "150", "201", "204", "206"],
     "2027-06": ["90", "139"],
 }
+
+# --- Phase 1 as implemented (2026-08-23/24), not as planned -----------------
+# Source of record: data/phase1_changes.json, extracted from SEPTA's schedules
+# post and Phase 1 page. Narrative and implications: docs/phase1-cutover.md.
+
+PHASE1_CHANGES_PATH = DATA_DIR / "phase1_changes.json"
+
+# Phase 1 landed on two dates, not one. The Route 105 extension and the Route
+# 106 elimination were held to the Monday, so 106 has one more day of
+# pre-period than the other six eliminations. Slicing before/after on a single
+# system-wide timestamp mislabels a day of it.
+PHASE1_CUTOVER_DEFAULT = "2026-08-23"
+PHASE1_CUTOVER_OVERRIDES = {"105": "2026-08-24", "106": "2026-08-24"}
+
+# Every route SEPTA listed in the Phase 1 change table: the seven eliminations
+# plus 19 routes that were extended, realigned, or had trips added or removed.
+# None of these is an untreated control. SEPTA also states the table is not
+# exhaustive -- "there will also be minor adjustments to times and frequency on
+# a few routes not listed here" -- so this is the *known* treated set, a floor
+# on contamination. Establish control status from a GTFS diff across the
+# cutover, not from this list's complement.
+PHASE1_TREATED = [
+    "4", "17", "25", "32", "35", "39", "44", "45", "47M", "49", "52", "53",
+    "57", "60", "61", "62", "64", "72", "73", "76", "78", "79", "80", "89",
+    "105", "106",
+]
+
+
+def phase1_cutover(route: str) -> str:
+    """Date Phase 1 took effect for `route`, as an ISO string."""
+    return PHASE1_CUTOVER_OVERRIDES.get(str(route).upper(), PHASE1_CUTOVER_DEFAULT)

@@ -1,0 +1,987 @@
+{
+  "phase": 1,
+  "network": "SEPTA New Bus Network",
+  "retrieved_utc": "2026-08-26T12:05:00Z",
+  "provenance": {
+    "news_post": {
+      "url": "https://wwww.septa.org/news/bus-metro-schedules/",
+      "wp_post_id": 38848,
+      "published": "2026-08-24T14:19:12Z",
+      "modified": "2026-08-24T19:04:02Z",
+      "title": "New Bus and Metro Schedules"
+    },
+    "phase_one_page": "https://wwww.septa.org/initiatives/bus/phase-one/",
+    "note": "www.septa.org is an Angular shell that returns byte-identical HTML for every path; the readable content is served by the WordPress origin at wwww.septa.org (four w's -- SEPTA's own value for septaWPUrl, not a typo)."
+  },
+  "cutover_dates": {
+    "2026-08-23": "Majority of Phase 1 changes, including all seven eliminations except Route 106.",
+    "2026-08-24": "Route 105 extension and Route 106 elimination."
+  },
+  "headline_counts": {
+    "new_routes": 2,
+    "extensions": 6,
+    "eliminations": 7,
+    "routes_listed_in_change_table": 26
+  },
+  "changes": [
+    {
+      "route": "4",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_decrease"
+      ],
+      "description": "Number of bus trips reduced throughout the week.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "17",
+      "effective": "2026-08-23",
+      "change_types": [
+        "shortened",
+        "span_reduction"
+      ],
+      "description": "Route 17 shortened to no longer serve Packer Park, B (Broad Street Line) NRG or the Navy Yard. Overnight service reduced. 7-day service to the Navy Yard provided by Route 45.",
+      "septa_stated_alternatives": [
+        "B1 (Broad-Ridge Spur)",
+        "4",
+        "7",
+        "45",
+        "63",
+        "68"
+      ]
+    },
+    {
+      "route": "25",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_increase",
+        "realigned",
+        "shortened"
+      ],
+      "description": "Route 25 adjusted to run on Aramingo, York and Frankford, and shortened to operate between Frankford Transit Center and L (Market-Frankford Line) Spring Garden. New Route 76 provides service to Pier 70 and Columbus Commons. Number of bus trips increased throughout the week and overnight.",
+      "septa_stated_alternatives": [
+        "5",
+        "76"
+      ]
+    },
+    {
+      "route": "32",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_decrease"
+      ],
+      "description": "Number of bus trips reduced throughout the week.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "35",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 35 discontinued.",
+      "septa_stated_alternatives": [
+        "9",
+        "27",
+        "61"
+      ]
+    },
+    {
+      "route": "39",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_decrease",
+        "frequency_increase"
+      ],
+      "description": "Number of bus trips reduced on weekdays. Saturday bus trips increased between 5 pm – 9 pm.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "44",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_decrease",
+        "shortened"
+      ],
+      "description": "Route 44 no longer serves Gladwyne. Narberth service only operates during weekday morning and evening rush. Number of bus trips reduced throughout the week.",
+      "septa_stated_alternatives": [
+        "Cynwyd Line",
+        "Paoli/ Thorndale Line"
+      ]
+    },
+    {
+      "route": "45",
+      "effective": "2026-08-23",
+      "change_types": [
+        "extended"
+      ],
+      "description": "Route 45 extended to serve the Navy Yard, every day.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "47M",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 47M discontinued.",
+      "septa_stated_alternatives": [
+        "47"
+      ]
+    },
+    {
+      "route": "49",
+      "effective": "2026-08-23",
+      "change_types": [
+        "realigned",
+        "shortened"
+      ],
+      "description": "Route 49 no longer serves South Philadelphia. Service operates on 33rd St in North Philadelphia. Route 79 now connects South Philadelphia to University City.",
+      "septa_stated_alternatives": [
+        "7",
+        "48",
+        "79"
+      ]
+    },
+    {
+      "route": "52",
+      "effective": "2026-08-23",
+      "change_types": [
+        "shortened"
+      ],
+      "description": "Route 52 no longer serves Gladwyne.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "53",
+      "effective": "2026-08-23",
+      "change_types": [
+        "extended",
+        "shortened"
+      ],
+      "description": "Route 53 extended in both directions to connect to Carpenter Regional Rail Station and Richmond-Westmoreland Loop. Buses no longer serve B (Broad Street Line) Hunting Park.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "57",
+      "effective": "2026-08-23",
+      "change_types": [
+        "realigned",
+        "shortened"
+      ],
+      "description": "Route 57 adjusted to operate most trips via Front St & Godfrey Ave. to Fern Rock Transit Center. Route 57 provides hourly service via Crescentville, Cheltenham and 2nd St. No longer serves Marine Terminal.",
+      "septa_stated_alternatives": [
+        "72",
+        "K"
+      ]
+    },
+    {
+      "route": "60",
+      "effective": "2026-08-23",
+      "change_types": [
+        "extended",
+        "frequency_increase",
+        "shortened"
+      ],
+      "description": "Route 60 extended to serve Wissahickon Transit Center, every other trip. No longer serves Delaware Ave and Lewis St. Number of bus trips increased throughout the week.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "61",
+      "effective": "2026-08-23",
+      "change_types": [
+        "extended"
+      ],
+      "description": "Route 61 extended to Summit Loop (Ridge Ave & Summit Ave).",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "62",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 62 discontinued.",
+      "septa_stated_alternatives": [
+        "9",
+        "27",
+        "61",
+        "Manayunk/Norristown Line"
+      ]
+    },
+    {
+      "route": "64",
+      "effective": "2026-08-23",
+      "change_types": [
+        "frequency_increase",
+        "realigned",
+        "shortened"
+      ],
+      "description": "Route 64 operates on Grays Ferry Ave and no longer serves Reed and Wharton Streets. All trips operate to Parkside Loop. Number of bus trips increased throughout the week.",
+      "septa_stated_alternatives": [
+        "12",
+        "29",
+        "79"
+      ]
+    },
+    {
+      "route": "72",
+      "effective": "2026-08-23",
+      "change_types": [
+        "new"
+      ],
+      "description": "New Route 72 operates between L (Market-Frankford Line) Frankford Transit Center and Cedarbrook Plaza, every 30 minutes.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "73",
+      "effective": "2026-08-23",
+      "change_types": [
+        "shortened",
+        "span_reduction"
+      ],
+      "description": "Route 73 no longer provides overnight Owl service. Use Route 25 for overnight service.",
+      "septa_stated_alternatives": [
+        "25"
+      ]
+    },
+    {
+      "route": "76",
+      "effective": "2026-08-23",
+      "change_types": [
+        "new"
+      ],
+      "description": "New Route 76 operates between Columbus Commons and Olney-Rising Sun Loop via Pier 70, Columbus Blvd, Frankford Ave and G St., every 30 minutes.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "78",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 78 discontinued.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "79",
+      "effective": "2026-08-23",
+      "change_types": [
+        "extended"
+      ],
+      "description": "Route 79 extended to serve L (Market-Frankford Line) 40th St, via University City, every other trip.",
+      "septa_stated_alternatives": []
+    },
+    {
+      "route": "80",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 80 discontinued.",
+      "septa_stated_alternatives": [
+        "22",
+        "51",
+        "55",
+        "72",
+        "310"
+      ]
+    },
+    {
+      "route": "89",
+      "effective": "2026-08-23",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 89 discontinued.",
+      "septa_stated_alternatives": [
+        "L (Market-Frankford Line)",
+        "3",
+        "25",
+        "53",
+        "76"
+      ]
+    },
+    {
+      "route": "105",
+      "effective": "2026-08-24",
+      "change_types": [
+        "extended",
+        "frequency_increase",
+        "realigned"
+      ],
+      "description": "Route 105 extended to Paoli Hospital for some trips and new routing via City Ave and Haverford Ave in Overbrook. Number of bus trips increased throughout the week.",
+      "septa_stated_alternatives": [
+        "M (Norristown High Speed Line)",
+        "31",
+        "65",
+        "103",
+        "Paoli/Thorndale Line"
+      ]
+    },
+    {
+      "route": "106",
+      "effective": "2026-08-24",
+      "change_types": [
+        "discontinued"
+      ],
+      "description": "Route 106 discontinued, use extended Route 105 for service to Paoli Hospital.",
+      "septa_stated_alternatives": [
+        "M (Norristown High Speed Line)",
+        "31",
+        "65",
+        "103",
+        "105",
+        "Paoli/Thorndale Line"
+      ]
+    }
+  ],
+  "confounds": [
+    {
+      "key": "m_shuttle_busing",
+      "what": "The M (Norristown High Speed Line) is replaced by shuttle buses for the Bridgeport Viaduct rehabilitation: Norristown TC <-> Gulph Mills Aug 1-30 2026, Norristown TC <-> Bridgeport Aug 31 - Dec 19 2026, third outage Jan 18 - Feb 6 2027.",
+      "why_it_matters": "Substitution buses appear in the bus GTFS-RT feed on streets that had no scheduled bus service, at rail-replacement speeds. Any before/after bus statistic that spans Aug 1 - Dec 19 must exclude them. The window overlaps the Phase 1 cutover entirely.",
+      "source": "https://wwww.septa.org/news/m-shuttle-busing/",
+      "source_discrepancy": "The bus-metro-schedules post says the shuttle runs 'for 20 consecutive weeks through December 2027'. The M shuttle post gives Aug 1 - Dec 19, 2026 for this phase. Treat 2027 as an error on SEPTA's page."
+    },
+    {
+      "key": "changed_comparison_routes",
+      "what": "26 routes appear in SEPTA's Phase 1 change table, not just the 7 eliminated ones. Trip counts fell on 4, 32, 39 and 44 and rose on 25, 60, 64 and 105.",
+      "why_it_matters": "A control group of 'routes that did not change' must exclude every route listed here, and SEPTA warns there are further unlisted minor adjustments. Untreated-control status has to be verified against the GTFS diff, not assumed from this table."
+    },
+    {
+      "key": "two_cutover_dates",
+      "what": "Route 105 and Route 106 changed on Aug 24; everything else on Aug 23.",
+      "why_it_matters": "A single system-wide cutover timestamp mislabels one day of Route 106 and Route 105 service. Use the per-route 'effective' field."
+    }
+  ],
+  "post_cutover_schedule_roster": {
+    "note": "Every route SEPTA published a new schedule PDF for, grouped by the date its schedule took effect. This is an authoritative post-Phase-1 roster: a route absent here has no new schedule, and the seven eliminated routes are absent from both lists.",
+    "2026-08-23": [
+      {
+        "route": "2",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_002_Web.pdf"
+      },
+      {
+        "route": "3",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_003_Web.pdf"
+      },
+      {
+        "route": "4",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_004_Web.pdf"
+      },
+      {
+        "route": "5",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_005_Web.pdf"
+      },
+      {
+        "route": "6",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_006_Web.pdf"
+      },
+      {
+        "route": "7",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_007_Web.pdf"
+      },
+      {
+        "route": "9",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_009_Web.pdf"
+      },
+      {
+        "route": "12",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_012_Web.pdf"
+      },
+      {
+        "route": "14",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_014_Web.pdf"
+      },
+      {
+        "route": "16",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_016_Web.pdf"
+      },
+      {
+        "route": "17",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_017_Web.pdf"
+      },
+      {
+        "route": "18",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_018_Web.pdf"
+      },
+      {
+        "route": "20",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_020_Web.pdf"
+      },
+      {
+        "route": "21",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_021_Web.pdf"
+      },
+      {
+        "route": "22",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_022_Web.pdf"
+      },
+      {
+        "route": "23",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_023_Web.pdf"
+      },
+      {
+        "route": "24",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_024_Web.pdf"
+      },
+      {
+        "route": "25",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_025_Web-1.pdf"
+      },
+      {
+        "route": "26",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_026_Web.pdf"
+      },
+      {
+        "route": "27",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_027_Web.pdf"
+      },
+      {
+        "route": "28",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_028_Web.pdf"
+      },
+      {
+        "route": "29",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_029_Web.pdf"
+      },
+      {
+        "route": "30",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_030_Web.pdf"
+      },
+      {
+        "route": "31",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_031_Web.pdf"
+      },
+      {
+        "route": "32",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_032_Web.pdf"
+      },
+      {
+        "route": "33",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_033_Web.pdf"
+      },
+      {
+        "route": "37",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_037_Web.pdf"
+      },
+      {
+        "route": "38",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_038_Web.pdf"
+      },
+      {
+        "route": "39",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_039_Web.pdf"
+      },
+      {
+        "route": "40",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_040_Web.pdf"
+      },
+      {
+        "route": "41",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_041_Web.pdf"
+      },
+      {
+        "route": "42",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_042_Web.pdf"
+      },
+      {
+        "route": "43",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_043_Web.pdf"
+      },
+      {
+        "route": "44",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_044_Web.pdf"
+      },
+      {
+        "route": "45",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_045_Web-1.pdf"
+      },
+      {
+        "route": "46",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_046_Web.pdf"
+      },
+      {
+        "route": "47",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_047_Web.pdf"
+      },
+      {
+        "route": "48",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_048_Web.pdf"
+      },
+      {
+        "route": "49",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_049_Web.pdf"
+      },
+      {
+        "route": "50",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_050_Web.pdf"
+      },
+      {
+        "route": "51",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_051_Web.pdf"
+      },
+      {
+        "route": "52",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_052_Web.pdf"
+      },
+      {
+        "route": "53",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_053_Web.pdf"
+      },
+      {
+        "route": "54",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_054_Web.pdf"
+      },
+      {
+        "route": "55",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_055_Web.pdf"
+      },
+      {
+        "route": "56",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_056_Web.pdf"
+      },
+      {
+        "route": "57",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_057_Web.pdf"
+      },
+      {
+        "route": "58",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_058_Web.pdf"
+      },
+      {
+        "route": "59",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_059_Web.pdf"
+      },
+      {
+        "route": "60",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_060_Web2.pdf"
+      },
+      {
+        "route": "61",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_061_Web.pdf"
+      },
+      {
+        "route": "63",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_063_Web.pdf"
+      },
+      {
+        "route": "64",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_064_Web.pdf"
+      },
+      {
+        "route": "65",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_065_Web.pdf"
+      },
+      {
+        "route": "66",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_066_Web.pdf"
+      },
+      {
+        "route": "67",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_067_Web.pdf"
+      },
+      {
+        "route": "68",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_068_Web.pdf"
+      },
+      {
+        "route": "70",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_070_Web.pdf"
+      },
+      {
+        "route": "71",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_071_Web.pdf"
+      },
+      {
+        "route": "72",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_072_Web-1.pdf"
+      },
+      {
+        "route": "73",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_073_Web.pdf"
+      },
+      {
+        "route": "75",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_075_Web.pdf"
+      },
+      {
+        "route": "76",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_076_Web.pdf"
+      },
+      {
+        "route": "77",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_077_Web.pdf"
+      },
+      {
+        "route": "79",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_079_Web.pdf"
+      },
+      {
+        "route": "81",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_081_Web.pdf"
+      },
+      {
+        "route": "82",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_082_Web.pdf"
+      },
+      {
+        "route": "84",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_084_Web.pdf"
+      },
+      {
+        "route": "88",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_088_Web.pdf"
+      },
+      {
+        "route": "93",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_093_Web.pdf"
+      },
+      {
+        "route": "94",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_094_Web.pdf"
+      },
+      {
+        "route": "96",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_096_Web.pdf"
+      },
+      {
+        "route": "97",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_097_Web.pdf"
+      },
+      {
+        "route": "98",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_098_Web.pdf"
+      },
+      {
+        "route": "99",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_099_Web.pdf"
+      },
+      {
+        "route": "124",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_124_Web.pdf"
+      },
+      {
+        "route": "129",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_129_Web.pdf"
+      },
+      {
+        "route": "130",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_130_Web.pdf"
+      },
+      {
+        "route": "131",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_131_Web.pdf"
+      },
+      {
+        "route": "132",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_132_Web.pdf"
+      },
+      {
+        "route": "135",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_135_Web.pdf"
+      },
+      {
+        "route": "204",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_204_Web.pdf"
+      },
+      {
+        "route": "BLVDDIR",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_BLVD-DIR_Web.pdf"
+      },
+      {
+        "route": "K",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_K_Web.pdf"
+      },
+      {
+        "route": "L",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_L_Web.pdf"
+      },
+      {
+        "route": "B",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_B_Web.pdf"
+      },
+      {
+        "route": "T1",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_T1_Web.pdf"
+      },
+      {
+        "route": "T2",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_T2_Web.pdf"
+      },
+      {
+        "route": "T3",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_T3_Web.pdf"
+      },
+      {
+        "route": "T4",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_T4_Web.pdf"
+      },
+      {
+        "route": "T5",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_T5_Web.pdf"
+      },
+      {
+        "route": "G",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_G_Web.pdf"
+      }
+    ],
+    "2026-08-24": [
+      {
+        "route": "1",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_001_Web.pdf"
+      },
+      {
+        "route": "8",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_008_Web.pdf"
+      },
+      {
+        "route": "19",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_019_Web.pdf"
+      },
+      {
+        "route": "90",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_090_Web.pdf"
+      },
+      {
+        "route": "92",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_092_Web.pdf"
+      },
+      {
+        "route": "95",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_095_Web.pdf"
+      },
+      {
+        "route": "103",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_103_Web.pdf"
+      },
+      {
+        "route": "104",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_104_Web.pdf"
+      },
+      {
+        "route": "105",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_105_Web-1.pdf"
+      },
+      {
+        "route": "107",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_107_Web.pdf"
+      },
+      {
+        "route": "108",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_108_Web.pdf"
+      },
+      {
+        "route": "109",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_109_Web.pdf"
+      },
+      {
+        "route": "110",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_110_Web.pdf"
+      },
+      {
+        "route": "111",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_111_Web.pdf"
+      },
+      {
+        "route": "112",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_112_Web.pdf"
+      },
+      {
+        "route": "113",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_113_Web.pdf"
+      },
+      {
+        "route": "114",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_114_Web.pdf"
+      },
+      {
+        "route": "115",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_115_Web.pdf"
+      },
+      {
+        "route": "117",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_117_Web.pdf"
+      },
+      {
+        "route": "118",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_118_Web.pdf"
+      },
+      {
+        "route": "119",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_119_Web.pdf"
+      },
+      {
+        "route": "120",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_120_Web.pdf"
+      },
+      {
+        "route": "123",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_123_Web.pdf"
+      },
+      {
+        "route": "125",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_125_Web.pdf"
+      },
+      {
+        "route": "126",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_126_Web.pdf"
+      },
+      {
+        "route": "127",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_127_Web.pdf"
+      },
+      {
+        "route": "128",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_128_Web.pdf"
+      },
+      {
+        "route": "133",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_133_Web.pdf"
+      },
+      {
+        "route": "139",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_139_Web.pdf"
+      },
+      {
+        "route": "150",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_150_Web.pdf"
+      },
+      {
+        "route": "206",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_206_Web.pdf"
+      },
+      {
+        "route": "310",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_310_Web.pdf"
+      },
+      {
+        "route": "409",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_409_Web.pdf"
+      },
+      {
+        "route": "411",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_411_Web.pdf"
+      },
+      {
+        "route": "415",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_415_Web.pdf"
+      },
+      {
+        "route": "426",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_426_Web.pdf"
+      },
+      {
+        "route": "428",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_428_Web.pdf"
+      },
+      {
+        "route": "433",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_433_Web.pdf"
+      },
+      {
+        "route": "438",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_438_Web.pdf"
+      },
+      {
+        "route": "439",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_439_Web.pdf"
+      },
+      {
+        "route": "441",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_441_Web.pdf"
+      },
+      {
+        "route": "442",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_442_Web.pdf"
+      },
+      {
+        "route": "445",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_445_Web.pdf"
+      },
+      {
+        "route": "446",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_446_Web.pdf"
+      },
+      {
+        "route": "447",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_447_Web.pdf"
+      },
+      {
+        "route": "448",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_448_Web.pdf"
+      },
+      {
+        "route": "450",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_450_Web.pdf"
+      },
+      {
+        "route": "452",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_452_Web.pdf"
+      },
+      {
+        "route": "461",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_461_Web.pdf"
+      },
+      {
+        "route": "462",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_462_Web.pdf"
+      },
+      {
+        "route": "475",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_475_Web.pdf"
+      },
+      {
+        "route": "476",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_476_Web.pdf"
+      },
+      {
+        "route": "477",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_477_Web.pdf"
+      },
+      {
+        "route": "478",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_478_Web.pdf"
+      },
+      {
+        "route": "484",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_484_Web.pdf"
+      },
+      {
+        "route": "490",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_490_Web.pdf"
+      },
+      {
+        "route": "492",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_492_Web.pdf"
+      },
+      {
+        "route": "495",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_495_Web.pdf"
+      },
+      {
+        "route": "LUCY",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_LUCY_Web.pdf"
+      },
+      {
+        "route": "D1",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_D1_Web.pdf"
+      },
+      {
+        "route": "D2",
+        "schedule_pdf": "https://wwww.septa.org/wp-content/uploads/post/communication/2026_08_D2_Web.pdf"
+      }
+    ]
+  },
+  "reference_documents": {
+    "fy27_annual_service_plan": "https://wwww.septa.org/wp-content/uploads/page/communication/SEPTA-FY27_ASPBook_Aug2026.pdf",
+    "phase1_route_change_guide": "https://wwww.septa.org/wp-content/uploads/page/communication/2026-08-03-Phase-1-Report-Book.pdf",
+    "phase1_school_route_change_guide": "https://wwww.septa.org/wp-content/uploads/page/communication/School-Route-Change-Impact_Pt-2_-V04.5.pdf",
+    "asp_hearing_presentation": "https://wwww.septa.org/wp-content/uploads/page/communication/41526-Hearing-Presentation.pdf",
+    "city_transit_map": "https://wwww.septa.org/wp-content/uploads/page/communication/SEPTA_CityMap_WebLayout_NBN-Phase1_v1-0.pdf",
+    "north_transit_map": "https://wwww.septa.org/wp-content/uploads/page/communication/SEPTA_NorthMap_NBN-Phase1_v1-0.pdf",
+    "west_transit_map": "https://wwww.septa.org/wp-content/uploads/page/communication/SEPTA_WestMap_NBN-Phase1_v1-0.pdf",
+    "phase1_trip_planner": "https://nbn-plan.septa.org/#/"
+  }
+}

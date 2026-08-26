@@ -12,9 +12,17 @@ An independent analysis of SEPTA's New Bus Network, built from open data rather
 than from the study's own framing. Public repo:
 <https://github.com/patrick222-dotcom/septa-research>
 
-**The hard deadline: 2026-08-23**, when Phase 1 of the New Bus Network takes
-effect. Real-time observations of the *pre-change* network cannot be collected
-after that date. Everything else can wait.
+**The hard deadline was 2026-08-23, and it has passed.** Phase 1 of the New Bus
+Network took effect on 2026-08-23 and 2026-08-24 (Routes 105 and 106 on the
+Monday). Real-time observations of the pre-change network can no longer be
+collected; whatever the archive holds as of 2026-08-22 is the whole pre-period.
+What was time-critical is now fixed, and the first question for any session is
+how much of that window the capture actually covers — see §2, where the first
+48 hours ran at 10.5% uptime with zero AM-peak coverage.
+
+What Phase 1 actually did, and the three ways it complicates the design, is in
+[`docs/phase1-cutover.md`](docs/phase1-cutover.md); the structured record is
+`data/phase1_changes.json`.
 
 ---
 

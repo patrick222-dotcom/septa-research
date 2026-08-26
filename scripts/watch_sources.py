@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import logging
+import re
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
@@ -49,7 +50,18 @@ class Source:
     url: str
     kind: str  # "http" | "git"
     why: str   # what a change here would mean for the analysis
+    # Regexes removed from the body before hashing. Some pages carry a token
+    # that is re-randomised on every response -- Cloudflare's email
+    # obfuscation does this on septa.org -- and without stripping it the
+    # source reports a change every single run, which is the same as
+    # reporting nothing. Setting this also forces a body hash: an ETag on
+    # such a page describes bytes we deliberately do not trust.
+    strip: tuple[str, ...] = ()
 
+
+# Cloudflare rewrites mailto links into a per-response random key, so the raw
+# HTML of any septa.org WordPress page differs on every fetch.
+CF_EMAIL_TOKENS = (r'data-cfemail="[0-9a-f]*"', r'email-protection#[0-9a-f]*')
 
 # Ordered by how much a change would disturb the analysis.
 SOURCES = [
@@ -58,8 +70,18 @@ SOURCES = [
     Source("gtfs_rt_vehicle",
            "https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb", "http",
            "Feed liveness check. A 404 here means the archiver is silently collecting nothing."),
-    Source("septa_bus_initiative", "https://www.septa.org/initiatives/bus/", "http",
-           "The plan itself changed -- new phase dates, revised routes, withdrawn segments."),
+    # NOTE the four w's. www.septa.org is an Angular shell that returns the
+    # same 9,865 bytes with the same ETag for *every* path, so watching it
+    # there could only ever fire on a front-end redeploy -- Phase 1 was
+    # announced, approved and implemented without it noticing. wwww.septa.org
+    # is the WordPress origin and is SEPTA's own septaWPUrl, not a typo.
+    Source("septa_bus_initiative", "https://wwww.septa.org/initiatives/bus/", "http",
+           "The plan itself changed -- new phase dates, revised routes, withdrawn segments.",
+           strip=CF_EMAIL_TOKENS),
+    Source("septa_schedule_changes",
+           "https://wwww.septa.org/wp-json/wp/v2/posts"
+           "?slug=bus-metro-schedules&_fields=id,slug,modified_gmt", "http",
+           "A service change shipped. This post is edited on the day each phase takes effect."),
     Source("ridership_dataset", "https://opendataphilly.org/datasets/septa-ridership-statistics/",
            "http", "New ridership release. A post-cuts stop-level file would settle H5."),
     Source("indego_trips", "https://opendataphilly.org/datasets/indego-bike-share-trips/", "http",
@@ -69,8 +91,11 @@ SOURCES = [
 ]
 
 
-def _fingerprint_http(url: str) -> tuple[str, str]:
+def _fingerprint_http(url: str, strip: tuple[str, ...] = ()) -> tuple[str, str]:
     """Prefer ETag/Last-Modified; fall back to hashing the body.
+
+    `strip` regexes are removed from the body before hashing, and their
+    presence forces the body path -- see Source.strip.
 
     Returns (fingerprint, note). Never raises -- an unreachable source is a
     finding, not a crash, since these jobs run unattended.
@@ -85,13 +110,16 @@ def _fingerprint_http(url: str) -> tuple[str, str]:
     if r.status_code >= 400:
         return f"http:{r.status_code}", f"HTTP {r.status_code}"
 
-    for header in ("ETag", "Last-Modified"):
-        if val := r.headers.get(header):
-            return f"{header.lower()}:{val}", f"via {header}"
+    if not strip:
+        for header in ("ETag", "Last-Modified"):
+            if val := r.headers.get(header):
+                return f"{header.lower()}:{val}", f"via {header}"
 
     # Cap the read: some of these are large, and the first megabyte is plenty
     # to detect a meaningful change.
     body = r.raw.read(1_000_000, decode_content=True) or b""
+    for pattern in strip:
+        body = re.sub(pattern.encode(), b"", body)
     return f"sha256:{hashlib.sha256(body).hexdigest()[:16]}", f"hashed {len(body)}B"
 
 
@@ -108,7 +136,9 @@ def _fingerprint_git(url: str) -> tuple[str, str]:
 
 
 def fingerprint(src: Source) -> tuple[str, str]:
-    return _fingerprint_git(src.url) if src.kind == "git" else _fingerprint_http(src.url)
+    if src.kind == "git":
+        return _fingerprint_git(src.url)
+    return _fingerprint_http(src.url, src.strip)
 
 
 def load_state(path: Path = STATE_PATH) -> dict:

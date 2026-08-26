@@ -66,8 +66,9 @@ and it may be the strongest argument available to you:
 4. **The baseline moved out from under the plan.** The network was designed on
    2021–2023 travel patterns and approved in May 2024. Then the 2025 funding
    crisis hit: a $213M deficit, ~20% service cuts enacted, fares up 21.5%, and
-   dozens of routes eliminated. Implementation begins August 2026 — on a demand
-   surface that has been substantially reshaped since the design was fixed.
+   dozens of routes eliminated. Phase 1 was implemented on 2026-08-23/24 — on a
+   demand surface that has been substantially reshaped since the design was
+   fixed.
    Whether the plan is still optimal for the city that exists now is an
    empirical question nobody has publicly asked. **Verify the current funding
    and service status before building on this** — it moved fast and reporting
@@ -79,15 +80,23 @@ question. That is both harder to rebut and more damaging.
 
 ---
 
-## Do this first (it is time-critical)
+## Phase 1 has landed — the pre-period is closed
 
-**Start archiving the real-time feed today.**
+**Phase 1 of the New Bus Network took effect on 2026-08-23 and 2026-08-24.**
+Routes 35, 47M, 62, 78, 80, 89 and 106 are gone; routes 72 and 76 are new; six
+routes were extended and nineteen more were changed. Whatever the archive holds
+as of 2026-08-22 is the entire "before" sample, and it cannot be extended.
 
-GTFS-RT is live-only; SEPTA publishes no history. Phase 1 of the New Bus
-Network changes routes **35, 47M, 62, 78, 80, 89, 106 in August 2026** — this
-month. Observations of those routes under the *old* network are a
-non-reproducible asset, and once the change lands the counterfactual is gone
-forever.
+Read [`docs/phase1-cutover.md`](docs/phase1-cutover.md) before analysing
+anything across the cutover. Three findings there change the design: the change
+landed on **two dates**, not one; **19 non-eliminated routes were also treated**,
+so the control group is not "everything else"; and the **M is running as a
+substitute bus** through 2026-12-19, contaminating bus-side statistics across
+the whole window. The structured record is
+[`data/phase1_changes.json`](data/phase1_changes.json).
+
+Keep the archiver running — the post-period is being collected now, and it is
+just as non-reproducible as the pre-period was.
 
 ```bash
 pip install -r requirements.txt
